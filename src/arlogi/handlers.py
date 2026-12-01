@@ -573,14 +573,14 @@ class JSONFileHandler(logging.FileHandler):
 
     def _build_collision_safe_path(self, base_target: str) -> str:
         """Return a unique rotated path by appending numeric suffixes when needed."""
-        if not os.path.exists(base_target):
+        if not os.path.lexists(base_target):
             return base_target
 
         root, ext = os.path.splitext(base_target)
         suffix = 1
         while True:
             candidate = f"{root}.{suffix}{ext}"
-            if not os.path.exists(candidate):
+            if not os.path.lexists(candidate):
                 return candidate
             suffix += 1
 

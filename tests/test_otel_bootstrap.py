@@ -73,6 +73,19 @@ def test_setup_tracing_with_otlp_endpoint_adds_exporter_with_timeout(tmp_path, r
     provider.shutdown()
 
 
+def test_setup_tracing_preserves_otlp_endpoint_path_prefix(tmp_path, reset_otel_globals):
+    provider = setup_tracing(
+        "svc",
+        file_dir=tmp_path,
+        otlp_endpoint="http://localhost:19999/otlp/",
+        otlp_timeout=1,
+    )
+    processors = provider._active_span_processor._span_processors
+    otlp_exporter = processors[1].span_exporter
+    assert otlp_exporter._endpoint == "http://localhost:19999/otlp/v1/traces"
+    provider.shutdown()
+
+
 def test_install_log_correlation_stamps_active_span_ids(tmp_path, reset_otel_globals):
     provider = setup_tracing("svc", file_dir=tmp_path)
     install_log_correlation()
@@ -174,6 +187,9 @@ def test_install_log_correlation_is_idempotent(reset_otel_globals):
         "http://collector:4318/otlp;",
         "http://collector:4318?token=abc",
         "http://collector:4318#frag",
+        "http://collector:4318//",
+        "http://collector:4318//otlp",
+        "http://collector:4318/otlp//v1",
     ],
 )
 def test_setup_tracing_and_metrics_reject_bad_endpoints_without_leaking_threads(

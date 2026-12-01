@@ -55,11 +55,11 @@ Sync and async generator functions decorated with `@traced` SHALL not leak open 
 
 ### Requirement: Strict OTLP endpoint validation and thread-leak-free bootstrap rollback
 
-`setup_tracing()` and `setup_metrics()` SHALL treat `otlp_endpoint=None` or `otlp_endpoint=""` as remote OTLP export disabled (file-only export) and SHALL validate any other `otlp_endpoint` value (requiring a non-empty `str` with `http`/`https`, a non-empty `hostname`, `1 <= port <= 65535` when a port is specified with no dangling empty `:` separator, and no whitespace, control characters, `?`, `#`, or `;` delimiters anywhere in the URL) before constructing any `TracerProvider`, `BatchSpanProcessor`, or `PeriodicExportingMetricReader`, and MUST shut down partially created components if initialization fails.
+`setup_tracing()` and `setup_metrics()` SHALL treat `otlp_endpoint=None` or `otlp_endpoint=""` as remote OTLP export disabled (file-only export) and SHALL validate any other `otlp_endpoint` value (requiring a non-empty `str` with `http`/`https`, a non-empty `hostname`, `1 <= port <= 65535` when a port is specified with no dangling empty `:` separator, no empty `//` path segments, and no whitespace, control characters, `?`, `#`, or `;` delimiters anywhere in the URL; valid path prefixes are preserved before `/v1/traces` and `/v1/metrics`) before constructing any `TracerProvider`, `BatchSpanProcessor`, or `PeriodicExportingMetricReader`, and MUST shut down partially created components if initialization fails.
 
 #### Scenario: Rejecting malformed OTLP endpoints without leaking background threads
 
-- **WHEN** `setup_tracing()` or `setup_metrics()` is called with `" "`, `"   "`, `0`, `False`, `"http://:4318"`, `"http://localhost:99999"`, `"http://localhost:0"`, `"http://localhost:"`, `"http://[::1]:"`, `"http://localhost:4318\r\n"`, `"http://collector:4318?"`, `"http://collector:4318#"`, `"http://collector:4318/otlp;"`, or `"http://collector:4318?token=x"`
+- **WHEN** `setup_tracing()` or `setup_metrics()` is called with `" "`, `"   "`, `0`, `False`, `"http://:4318"`, `"http://localhost:99999"`, `"http://localhost:0"`, `"http://localhost:"`, `"http://[::1]:"`, `"http://localhost:4318\r\n"`, `"http://collector:4318?"`, `"http://collector:4318#"`, `"http://collector:4318/otlp;"`, `"http://collector:4318?token=x"`, `"http://collector:4318//"`, or `"http://collector:4318//otlp"`
 - **THEN** `ValueError` is raised and zero new OTEL background threads remain alive
 
 #### Scenario: Empty string OTLP endpoint disables remote export for file-only mode

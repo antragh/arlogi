@@ -46,13 +46,15 @@ def _validate_otlp_endpoint(endpoint: str) -> str:
     """Validate an OTLP HTTP endpoint before it is handed to an exporter.
 
     Args:
-        endpoint: OTLP endpoint base URL (without scheme prefix handling assumed)
+        endpoint: OTLP endpoint base URL (an optional path prefix is preserved
+            before ``/v1/traces`` or ``/v1/metrics``)
 
     Returns:
         The endpoint with trailing slash stripped
 
     Raises:
-        ValueError: If the endpoint does not use http/https or has no host
+        ValueError: If the endpoint does not use http/https, has no host,
+            contains empty ``//`` path segments, or includes invalid ports or delimiters
     """
     if not isinstance(endpoint, str) or not endpoint:
         raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
@@ -62,7 +64,7 @@ def _validate_otlp_endpoint(endpoint: str) -> str:
     parsed = urlparse(endpoint)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
-    if parsed.params or parsed.query or parsed.fragment:
+    if parsed.params or parsed.query or parsed.fragment or "//" in parsed.path:
         raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
     _validate_netloc_port(parsed, endpoint)
     return endpoint.rstrip("/")

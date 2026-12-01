@@ -45,7 +45,7 @@ config = (
 LoggerFactory.apply_config(config)
 ```
 
-> **Note:** `json_file_name`, when provided, must be a non-empty, non-whitespace `str`. Passing `config=...` together with any explicit configuration keyword argument to `setup_logging()` or `LoggerFactory.setup()` raises `ValueError`. `LoggingConfigBuilder.with_json_console_only()` clears both `json_file_name` and `json_file_base_dir`.
+> **Note:** `json_file_name`, when provided, must be a non-empty, non-whitespace `str`. Passing `config=...` together with any explicit configuration keyword argument to `setup_logging()` or `LoggerFactory.setup()` raises `ValueError`. `LoggingConfigBuilder.with_json_console_only()` clears `json_file_name`, `json_file_base_dir`, and rotation settings (`rotate_schedule`, `rotate_retention_count`).
 
 **Builder Methods (`LoggingConfigBuilder`):**
 
@@ -55,7 +55,7 @@ LoggerFactory.apply_config(config)
 | `with_module_levels(levels)` | Set per-module level overrides |
 | `with_json_file(file_name, console_also=True)` | Configure JSON file path and console toggle |
 | `with_json_base_dir(base_dir)` | Enforce `base_dir` containment for `json_file_name` |
-| `with_json_console_only()` | Clear `json_file_name` and `json_file_base_dir` and emit JSON to stderr |
+| `with_json_console_only()` | Clear `json_file_name`, `json_file_base_dir`, and rotation settings and emit JSON to stderr |
 | `with_syslog(address="/dev/log", syslog_format="text")` | Enable syslog output and format |
 | `with_console_format(show_time=False, show_level=True, show_path=True)` | Configure Rich console formatting |
 | `with_rotation(schedule, retention_count=None)` | Configure JSON file rotation schedule and retention |

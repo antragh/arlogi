@@ -352,3 +352,23 @@ def test_scheduled_manual_rotation_after_boundary_uses_elapsed_period_key(tmp_pa
     assert (tmp_path / "app-2026-06-10.jsonl").exists()
     assert not (tmp_path / "app-2026-06-11.jsonl").exists()
     assert handler._active_period_key == "2026-06-11"
+
+
+def test_rotation_avoids_overwriting_dangling_symlink(tmp_path):
+    log_path = tmp_path / "app.jsonl"
+    dangling_base = tmp_path / "app-2026-06-10.jsonl"
+    dangling_suffix = tmp_path / "app-2026-06-10.1.jsonl"
+    dangling_base.symlink_to(tmp_path / "missing-target-0.jsonl")
+    dangling_suffix.symlink_to(tmp_path / "missing-target-1.jsonl")
+
+    handler = JSONFileHandler(str(log_path), rotate_schedule="day")
+    handler._now_local = lambda: datetime(2026, 6, 10, 12, 0, 0)  # type: ignore[method-assign]
+    handler._active_period_key = "2026-06-10"
+
+    _emit(handler, "keep-dangling-symlinks")
+    assert handler.rotate_now() is True
+    handler.close()
+
+    assert dangling_base.is_symlink()
+    assert dangling_suffix.is_symlink()
+    assert (tmp_path / "app-2026-06-10.2.jsonl").is_file()

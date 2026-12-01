@@ -174,10 +174,17 @@ def test_empty_json_file_name_rejected_across_entrypoints(tmp_path):
 
 def test_builder_with_json_console_only_clears_base_dir():
     config = (
-        LoggingConfigBuilder().with_json_file("a.jsonl").with_json_base_dir("/tmp").with_json_console_only().build()
+        LoggingConfigBuilder()
+        .with_json_file("a.jsonl")
+        .with_json_base_dir("/tmp")
+        .with_rotation("day", retention_count=7)
+        .with_json_console_only()
+        .build()
     )
     assert config.json_file_name is None
     assert config.json_file_base_dir is None
+    assert config.rotate_schedule is None
+    assert config.rotate_retention_count is None
     assert config.json_file_only is True
 
 

@@ -55,7 +55,7 @@ The configuration system SHALL validate `rotate_schedule` as a `str` matching `{
 
 ### Requirement: Fluent configuration builder parity and console-only override
 
-The fluent configuration builder SHALL produce a default configuration equal to a default configuration object and SHALL clear any previously configured JSON file path and JSON file base directory when `with_json_console_only()` is called.
+The fluent configuration builder SHALL produce a default configuration equal to a default configuration object and SHALL clear any previously configured JSON file path, JSON file base directory, and file rotation settings (`rotate_schedule`, `rotate_retention_count`) when `with_json_console_only()` is called.
 
 #### Scenario: Default builder output matches default configuration
 
@@ -67,10 +67,10 @@ The fluent configuration builder SHALL produce a default configuration equal to 
 - **WHEN** a caller chains `.with_json_file("logs/app.jsonl").with_json_console_only().build()`
 - **THEN** the built configuration has `json_file_name=None`, `json_file_only=True`, and `show_console=False`, routing JSON output to `stderr` rather than a file
 
-#### Scenario: Console-only override clears the JSON base directory
+#### Scenario: Console-only override clears the JSON base directory and rotation settings
 
-- **WHEN** a caller chains `.with_json_file("a.jsonl").with_json_base_dir("/tmp").with_json_console_only().build()`
-- **THEN** the built configuration has `json_file_base_dir=None`
+- **WHEN** a caller chains `.with_json_file("a.jsonl").with_json_base_dir("/tmp").with_rotation("day", retention_count=7).with_json_console_only().build()`
+- **THEN** the built configuration has `json_file_base_dir=None`, `rotate_schedule=None`, and `rotate_retention_count=None`
 
 ### Requirement: Public configuration application and root package exports
 

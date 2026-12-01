@@ -112,6 +112,9 @@ class LoggingConfigBuilder:
     def with_json_console_only(self) -> "LoggingConfigBuilder":
         """Configure JSON output to console only (stderr, no file).
 
+        Clears any previously configured JSON file path, base directory,
+        and file rotation settings.
+
         Returns:
             Self for method chaining
 
@@ -120,6 +123,8 @@ class LoggingConfigBuilder:
         """
         self._json_file_name = None
         self._json_file_base_dir = None
+        self._rotate_schedule = None
+        self._rotate_retention_count = None
         self._json_file_only = True
         return self
 

@@ -82,7 +82,7 @@ When `base_dir` (or `json_file_base_dir`) is configured (not `None`), JSON file 
 
 ### Requirement: Elapsed-period archive naming on schedule rotation
 
-When an incoming log record crosses a configured schedule boundary (`hour`, `day`, `week`, or `month`), or when a manual rotation (`rotate_now()` or `rotate_json_logger()`) runs after such a boundary has elapsed without an intervening record, the JSON file handler SHALL name the rotated archive file using the elapsed active period key before advancing the active period key to the newly entered period.
+When an incoming log record crosses a configured schedule boundary (`hour`, `day`, `week`, or `month`), or when a manual rotation (`rotate_now()` or `rotate_json_logger()`) runs after such a boundary has elapsed without an intervening record, the JSON file handler SHALL name the rotated archive file using the elapsed active period key before advancing the active period key to the newly entered period. Archive collision checks SHALL use `os.path.lexists()` so existing entries including dangling symlinks are not overwritten.
 
 #### Scenario: Daily boundary rotation names archive after the completed day
 
