@@ -2418,7 +2418,7 @@
 
 
 <h1 id="arlogi-api-reference">Arlogi API Reference</h1>
-<p>Complete API reference for the arlogi logging library v0.612.0.</p>
+<p>Complete API reference for the arlogi logging library v0.612.1.</p>
 <hr />
 <h2 id="table-of-contents">Table of Contents</h2>
 <ul>
@@ -2456,7 +2456,7 @@
 </span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="n">LoggerFactory</span><span class="o">.</span><span class="n">apply_config</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
 </span></code></pre></div>
 <blockquote>
-<p><strong>Note:</strong> <code>json_file_name</code>, when provided, must be a non-empty, non-whitespace <code>str</code>. Passing <code>config=...</code> together with any explicit configuration keyword argument to <code>setup_logging()</code> or <code>LoggerFactory.setup()</code> raises <code>ValueError</code>. <code>LoggingConfigBuilder.with_json_console_only()</code> clears both <code>json_file_name</code> and <code>json_file_base_dir</code>.</p>
+<p><strong>Note:</strong> <code>json_file_name</code>, when provided, must be a non-empty, non-whitespace <code>str</code>. Passing <code>config=...</code> together with any explicit configuration keyword argument to <code>setup_logging()</code> or <code>LoggerFactory.setup()</code> raises <code>ValueError</code>. <code>LoggingConfigBuilder.with_json_console_only()</code> clears <code>json_file_name</code>, <code>json_file_base_dir</code>, and rotation settings (<code>rotate_schedule</code>, <code>rotate_retention_count</code>).</p>
 </blockquote>
 <p><strong>Builder Methods (<code>LoggingConfigBuilder</code>):</strong></p>
 <table>
@@ -2485,7 +2485,7 @@
 </tr>
 <tr>
 <td><code>with_json_console_only()</code></td>
-<td>Clear <code>json_file_name</code> and <code>json_file_base_dir</code> and emit JSON to stderr</td>
+<td>Clear <code>json_file_name</code>, <code>json_file_base_dir</code>, and rotation settings and emit JSON to stderr</td>
 </tr>
 <tr>
 <td><code>with_syslog(address="/dev/log", syslog_format="text")</code></td>
@@ -3475,6 +3475,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>0.612.1</td>
+<td>Harden rotation collision check (<code>os.path.lexists</code>), console-only builder reset, and OTLP empty path segment validation</td>
+</tr>
 <tr>
 <td>0.612.0</td>
 <td>Syslog JSON format support, shared rotation helper, OTel/logging lifecycle hardening, Graphify removal, and docs/CI sync</td>
