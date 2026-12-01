@@ -1,3 +1,9 @@
+## v0.612.1 (2026-12-01)
+
+### Fix
+
+- harden rotation collision check, console-only builder reset, and OTLP path validation
+
 ## v0.612.0 (2026-11-25)
 
 ### Feat
