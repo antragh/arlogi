@@ -66,6 +66,8 @@ logger.info("Production logging configured")
 | `show_time`              | `bool`                                         | `False`      | Show timestamps in console output     |
 | `show_level`             | `bool`                                         | `True`       | Show log levels in console output     |
 | `show_path`              | `bool`                                         | `True`       | Show file paths in console output     |
+| `path_position`          | `"right" \| "above" \| "below"`                | `"right"`    | Console path placement                |
+| `path_style`             | `"relative" \| "filename"`                     | `"relative"` | Console path display format           |
 
 ### Log Levels
 
@@ -175,12 +177,14 @@ setup_logging(
 ```python
 from arlogi import setup_logging
 
-# Basic console configuration
+# Full-width console messages with path above each entry
 setup_logging(
     level="INFO",
     show_time=True,
     show_level=True,
-    show_path=True
+    show_path=True,
+    path_position="above",   # "right" (default), "above", or "below"
+    path_style="filename",   # "relative" (default) or "filename"
 )
 
 # Disable console output (JSON file only)
@@ -190,6 +194,16 @@ setup_logging(
     json_file_only=True
 )
 ```
+
+#### Disabling Console Colors (NO_COLOR)
+
+For light or low-contrast terminals, set `NO_COLOR=1` (any non-empty value) or `TERM=dumb` in the environment to strip ANSI colors from console output without changing application configuration:
+
+```bash
+NO_COLOR=1 python your_app.py
+```
+
+For custom programmatic palettes, instantiate `ColoredConsoleHandler(level_styles=...)` directly (see [Custom Formatters](#custom-formatters) below).
 
 ### JSON File Configuration
 
@@ -583,7 +597,35 @@ logger.setLevel(logging.INFO)
 logger.info("Level changed to INFO")
 ```
 
-### Configuration from Environment Variables
+### Configuration from Environment Variables (`ARLOGI_*` and `.env`)
+
+`arlogi` natively checks `ARLOGI_*` environment variables when arguments are omitted from `setup_logging()`, `LoggerFactory.setup()`, or `get_logger()` auto-initialization (precedence: `explicit argument > ARLOGI_* env var > built-in default`).
+
+| Environment Variable | Maps To | Accepted Values | Default |
+| --- | --- | --- | --- |
+| `ARLOGI_LEVEL` | `level` | Level name (`TRACE`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`) or non-negative integer | `INFO` (`DEBUG` in `get_default_level()` test mode) |
+| `ARLOGI_SHOW_TIME` | `show_time` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `False` |
+| `ARLOGI_SHOW_LEVEL` | `show_level` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `True` |
+| `ARLOGI_SHOW_PATH` | `show_path` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `True` |
+| `ARLOGI_PATH_POSITION` | `path_position` | `right`, `above`, `below` (case-insensitive) | `"right"` |
+| `ARLOGI_PATH_STYLE` | `path_style` | `relative`, `filename` (case-insensitive) | `"relative"` |
+
+Notes on safety and precedence:
+- **`.env` loading:** `arlogi` reads `os.environ` at call time without adding a `python-dotenv` dependency; call `load_dotenv()` (or pass `--env-file`) before calling `setup_logging()` or `get_logger()`.
+- **Invalid values:** Empty/whitespace values are ignored silently; invalid non-empty values emit a `UserWarning` and fall back to the built-in default while valid sibling `ARLOGI_*` variables still apply.
+- **Isolation:** Direct `LoggingConfig()`, `LoggingConfigBuilder()`, `setup_logging(config=...)`, and `LoggerFactory.apply_config()` ignore `ARLOGI_*`. `is_test_mode()` remains strictly `sys.modules`-only.
+
+```dotenv
+# .env
+ARLOGI_LEVEL=DEBUG
+ARLOGI_SHOW_TIME=true
+ARLOGI_SHOW_LEVEL=true
+ARLOGI_SHOW_PATH=true
+ARLOGI_PATH_POSITION=above
+ARLOGI_PATH_STYLE=filename
+```
+
+For advanced variables such as `json_file_name` or `module_levels`, combine native `ARLOGI_*` resolution with custom `os.getenv(...)`:
 
 ```python
 import os

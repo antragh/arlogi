@@ -7,7 +7,7 @@ less error-prone than direct constructor calls.
 
 import logging
 
-from .config import LoggingConfig, RotateSchedule, SyslogFormat
+from .config import LoggingConfig, PathPosition, PathStyle, RotateSchedule, SyslogFormat
 
 
 class LoggingConfigBuilder:
@@ -37,6 +37,8 @@ class LoggingConfigBuilder:
         self._show_time = False
         self._show_level = True
         self._show_path = True
+        self._path_position: PathPosition = "right"
+        self._path_style: PathStyle = "relative"
 
     def with_level(self, level: str | int) -> "LoggingConfigBuilder":
         """Set the global log level.
@@ -153,7 +155,12 @@ class LoggingConfigBuilder:
         return self
 
     def with_console_format(
-        self, show_time: bool = False, show_level: bool = True, show_path: bool = True
+        self,
+        show_time: bool = False,
+        show_level: bool = True,
+        show_path: bool = True,
+        path_position: PathPosition = "right",
+        path_style: PathStyle = "relative",
     ) -> "LoggingConfigBuilder":
         """Configure console output format.
 
@@ -161,6 +168,8 @@ class LoggingConfigBuilder:
             show_time: Show timestamps in console output
             show_level: Show log levels (default: True)
             show_path: Show file paths (default: True)
+            path_position: Path placement ("right", "above", or "below", default: "right")
+            path_style: Path format ("relative" or "filename", default: "relative")
 
         Returns:
             Self for method chaining
@@ -171,6 +180,8 @@ class LoggingConfigBuilder:
         self._show_time = show_time
         self._show_level = show_level
         self._show_path = show_path
+        self._path_position = path_position
+        self._path_style = path_style
         return self
 
     def with_rotation(self, schedule: RotateSchedule, retention_count: int | None = None) -> "LoggingConfigBuilder":
@@ -216,4 +227,6 @@ class LoggingConfigBuilder:
             show_time=self._show_time,
             show_level=self._show_level,
             show_path=self._show_path,
+            path_position=self._path_position,
+            path_style=self._path_style,
         )

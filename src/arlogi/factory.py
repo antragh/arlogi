@@ -14,9 +14,12 @@ from typing import Any
 
 from .config import (
     LoggingConfig,
+    PathPosition,
+    PathStyle,
     SyslogFormat,
     get_default_level,
     is_test_mode,
+    resolve_env_overrides,
     resolve_logger_level,
     validate_base_dir,
     validate_json_file_name,
@@ -218,14 +221,16 @@ class LoggerFactory:
         *,
         json_file_base_dir: str | None | _Unset = _UNSET,
         syslog_format: SyslogFormat | _Unset = _UNSET,
+        path_position: PathPosition | _Unset = _UNSET,
+        path_style: PathStyle | _Unset = _UNSET,
         config: LoggingConfig | None = None,
     ) -> None:
         """Centralized logging setup for arlogi.
 
         This method configures the root logger with the specified handlers
         and levels. It can be called multiple times to update configuration.
-        Unspecified parameters default to the corresponding ``LoggingConfig``
-        field defaults.
+        Unspecified parameters resolve from ``ARLOGI_*`` environment variables
+        when set, otherwise falling back to ``LoggingConfig`` field defaults.
 
         Args:
             level: Global root log level (default: logging.INFO)
@@ -241,6 +246,8 @@ class LoggerFactory:
             show_path: Show file paths in console output (default: True)
             json_file_base_dir: Optional base directory the JSON log file must stay within (default: None)
             syslog_format: Syslog output format ("text" or "json", default: "text")
+            path_position: Console path placement ("right", "above", or "below", default: "right")
+            path_style: Console path formatting ("relative" or "filename", default: "relative")
             config: Optional pre-built LoggingConfig (cannot be combined with explicit overrides)
         """
         raw_params: dict[str, Any] = {
@@ -257,6 +264,8 @@ class LoggerFactory:
             "show_time": show_time,
             "show_level": show_level,
             "show_path": show_path,
+            "path_position": path_position,
+            "path_style": path_style,
         }
         if config is not None:
             overridden = [k for k, v in raw_params.items() if v is not _UNSET]
@@ -266,8 +275,10 @@ class LoggerFactory:
             return
 
         explicit_params = {k: v for k, v in raw_params.items() if v is not _UNSET}
+        env_overrides = resolve_env_overrides(exclude=explicit_params.keys())
+        resolved_params = {**env_overrides, **explicit_params}
         with cls._init_lock:
-            built_config = LoggingConfig.from_kwargs(**explicit_params)
+            built_config = LoggingConfig.from_kwargs(**resolved_params)
             cls._apply_configuration(built_config)
 
     @classmethod
@@ -399,9 +410,12 @@ class LoggerFactory:
         """
         resolved_level = resolve_logger_level(level) if level is not None else None
         if not cls._initialized:
+            default_level = get_default_level()
+            env_overrides = resolve_env_overrides(exclude=("level",))
+            built_config = LoggingConfig.from_kwargs(level=default_level, **env_overrides)
             with cls._init_lock:
                 if not cls._initialized:
-                    cls.setup(level=get_default_level())
+                    cls.setup(config=built_config)
 
         logger = logging.getLogger(name)
         if resolved_level is not None:
@@ -545,12 +559,15 @@ def setup_logging(
     *,
     json_file_base_dir: str | None | _Unset = _UNSET,
     syslog_format: SyslogFormat | _Unset = _UNSET,
+    path_position: PathPosition | _Unset = _UNSET,
+    path_style: PathStyle | _Unset = _UNSET,
     config: LoggingConfig | None = None,
 ) -> None:
     """Set up arlogi logging with the specified configuration.
 
     This is a convenience wrapper around LoggerFactory.setup(). Unspecified
-    parameters default to the corresponding ``LoggingConfig`` field defaults.
+    parameters resolve from ``ARLOGI_*`` environment variables when set,
+    otherwise falling back to ``LoggingConfig`` field defaults.
 
     Args:
         level: Global root log level (default: logging.INFO)
@@ -566,6 +583,8 @@ def setup_logging(
         show_path: Show file paths in console output (default: True)
         json_file_base_dir: Optional base directory the JSON log file must stay within (default: None)
         syslog_format: Syslog output format ("text" or "json", default: "text")
+        path_position: Console path placement ("right", "above", or "below", default: "right")
+        path_style: Console path formatting ("relative" or "filename", default: "relative")
         config: Optional pre-built LoggingConfig (cannot be combined with explicit overrides)
     """
     LoggerFactory.setup(
@@ -582,6 +601,8 @@ def setup_logging(
         show_path=show_path,
         json_file_base_dir=json_file_base_dir,
         syslog_format=syslog_format,
+        path_position=path_position,
+        path_style=path_style,
         config=config,
     )
 

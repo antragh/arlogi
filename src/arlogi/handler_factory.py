@@ -40,6 +40,8 @@ class HandlerFactory:
             show_time=config.show_time,
             show_level=config.show_level,
             show_path=config.show_path,
+            path_position=config.path_position,
+            path_style=config.path_style,
         )
 
     @staticmethod

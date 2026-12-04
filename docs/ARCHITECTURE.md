@@ -180,6 +180,8 @@ classDiagram
         +bool show_time
         +bool show_level
         +bool show_path
+        +str path_position
+        +str path_style
         +resolved_level() int
         +show_console() bool
         +has_json_output() bool
@@ -250,7 +252,11 @@ classDiagram
         extends RichHandler
         -level_styles: dict
         -project_root: str
+        +bool show_path
+        +str path_position
+        +str path_style
         +_find_project_root() str
+        +_resolve_path(record) str
         +render(record, traceback, message) Any
         +get_level_text(record) Any
         +render_message(record, message) Any
@@ -293,6 +299,12 @@ classDiagram
 ### Syslog Formatting and Transport
 
 `ArlogiSyslogHandler` accepts `syslog_format="text"` (default: `%(name)s[%(process)d]: %(levelname)s: %(message)s`) or `syslog_format="json"`, which attaches `SyslogJSONFormatter` to emit single-line RFC 3164-prefixed frames (`<name>[<pid>]: {...}`). For large JSON payloads or multi-line tracebacks, prefer a local Unix domain socket (`/dev/log`) or TCP (`socktype=socket.SOCK_STREAM`) over UDP (`SOCK_DGRAM`) to avoid MTU truncation.
+
+### Console Path Layout and Environment Overrides
+
+`ColoredConsoleHandler` supports `path_position` (`"right"`, `"above"`, `"below"`, default `"right"`) and `path_style` (`"relative"`, `"filename"`, default `"relative"`). `RichHandler._log_render.show_path` is fixed at construction (`show_path and path_position == "right"`) for thread safety; `"above"` and `"below"` modes wrap a literal `Text(..., style="log.path")` and the message grid in `rich.console.Group` so messages span full terminal width.
+
+When `config` is omitted from `setup_logging()` or `LoggerFactory.setup()`, or during `get_logger()` auto-initialization, `arlogi` reads `ARLOGI_LEVEL`, `ARLOGI_SHOW_TIME`, `ARLOGI_SHOW_LEVEL`, `ARLOGI_SHOW_PATH`, `ARLOGI_PATH_POSITION`, and `ARLOGI_PATH_STYLE` from `os.environ` (compatible with `.env` loaders such as `python-dotenv`) with precedence `explicit argument > ARLOGI_* > built-in default`, emitting `UserWarning` and falling back on invalid env values while leaving `config=...`, `LoggingConfig()`, and `is_test_mode()` unaffected.
 
 ---
 
@@ -564,6 +576,7 @@ graph TD
 | Component             | Error Handling                        |
 | --------------------- | ------------------------------------- |
 | LoggingConfig         | Validates on init, raises ValueError  |
+| Env Overrides         | `ARLOGI_*` invalid values emit `UserWarning` and fall back (`config=` and `is_test_mode()` ignore env vars) |
 | HandlerFactory        | Raises ValueError for invalid config  |
 | LoggerFactory         | Closes partial handlers, preserves active ones, and re-raises |
 | ColoredConsoleHandler | Falls back to basic formatting                                |
@@ -580,7 +593,7 @@ def is_test_mode() -> bool:
     return "pytest" in sys.modules or "unittest" in sys.modules
 ```
 
-`PYTEST_CURRENT_TEST` is intentionally ignored so externally controlled environment variables cannot suppress handlers in production processes.
+`PYTEST_CURRENT_TEST` and `ARLOGI_*` are intentionally ignored by `is_test_mode()` so externally controlled environment variables cannot suppress handlers in production processes. `get_default_level()` checks `ARLOGI_LEVEL` first (emitting `UserWarning` and falling back if invalid) before returning `DEBUG` in test mode or `INFO` in production.
 
 In test mode:
 

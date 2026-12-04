@@ -5,7 +5,10 @@ following the Builder pattern for flexible construction.
 """
 
 import logging
+import os
 import sys
+import warnings
+from collections.abc import Iterable
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -16,6 +19,30 @@ RotateSchedule = Literal["hour", "day", "week", "month"]
 VALID_ROTATE_SCHEDULES: frozenset[str] = frozenset({"hour", "day", "week", "month"})
 SyslogFormat = Literal["text", "json"]
 VALID_SYSLOG_FORMATS: frozenset[str] = frozenset({"text", "json"})
+PathPosition = Literal["right", "above", "below"]
+VALID_PATH_POSITIONS: frozenset[str] = frozenset({"right", "above", "below"})
+PathStyle = Literal["relative", "filename"]
+VALID_PATH_STYLES: frozenset[str] = frozenset({"relative", "filename"})
+
+_TRUE_ENV_VALUES: frozenset[str] = frozenset({"1", "true", "yes", "on"})
+_FALSE_ENV_VALUES: frozenset[str] = frozenset({"0", "false", "no", "off"})
+_ARLOGI_PACKAGE_PREFIX = os.path.dirname(__file__) + os.sep
+
+
+def validate_path_position(value: Any) -> PathPosition:
+    """Validate and narrow a path_position value to PathPosition."""
+    if not isinstance(value, str) or value not in VALID_PATH_POSITIONS:
+        valid = ", ".join(sorted(VALID_PATH_POSITIONS))
+        raise ValueError(f"Invalid path_position: {value!r}. Valid values: {valid}")
+    return cast("PathPosition", value)
+
+
+def validate_path_style(value: Any) -> PathStyle:
+    """Validate and narrow a path_style value to PathStyle."""
+    if not isinstance(value, str) or value not in VALID_PATH_STYLES:
+        valid = ", ".join(sorted(VALID_PATH_STYLES))
+        raise ValueError(f"Invalid path_style: {value!r}. Valid values: {valid}")
+    return cast("PathStyle", value)
 
 
 def validate_syslog_format(value: Any) -> SyslogFormat:
@@ -76,6 +103,8 @@ class LoggingConfig:
         show_time: Show timestamps in console output
         show_level: Show log levels in console output
         show_path: Show file paths in console output
+        path_position: Console path placement ("right", "above", or "below", default: "right")
+        path_style: Console path formatting ("relative" or "filename", default: "relative")
     """
 
     level: int | str = logging.INFO
@@ -91,14 +120,18 @@ class LoggingConfig:
     show_time: bool = False
     show_level: bool = True
     show_path: bool = True
+    path_position: PathPosition = "right"
+    path_style: PathStyle = "relative"
 
     def __post_init__(self) -> None:
         """Validate configuration after initialization."""
         # Validate level
         self._validate_level(self.level)
 
-        # Validate syslog format eagerly even when use_syslog is False
+        # Validate syslog format and console path layout eagerly
         validate_syslog_format(self.syslog_format)
+        validate_path_position(self.path_position)
+        validate_path_style(self.path_style)
 
         # Validate module levels if provided
         if self.module_levels:
@@ -269,13 +302,115 @@ def is_test_mode() -> bool:
     return "pytest" in sys.modules or "unittest" in sys.modules
 
 
-def get_default_level() -> int:
-    """Get the default log level based on the current environment.
+_BOOL_ENV_SPECS: tuple[tuple[str, str, bool], ...] = (
+    ("show_time", "ARLOGI_SHOW_TIME", False),
+    ("show_level", "ARLOGI_SHOW_LEVEL", True),
+    ("show_path", "ARLOGI_SHOW_PATH", True),
+)
+_CHOICE_ENV_SPECS: tuple[tuple[str, str, frozenset[str], str], ...] = (
+    ("path_position", "ARLOGI_PATH_POSITION", VALID_PATH_POSITIONS, "right"),
+    ("path_style", "ARLOGI_PATH_STYLE", VALID_PATH_STYLES, "relative"),
+)
 
-    Returns DEBUG in test mode for better test visibility,
-    otherwise returns INFO.
+
+def _parse_env_level(default_desc: str = "INFO") -> int | None:
+    """Parse ARLOGI_LEVEL from os.environ, warning and falling back on invalid values."""
+    raw = os.environ.get("ARLOGI_LEVEL")
+    if raw is None:
+        return None
+    stripped = raw.strip()
+    if not stripped:
+        return None
+    if stripped.isascii() and stripped.isdigit():
+        return int(stripped)
+    try:
+        return LoggingConfig._parse_level(stripped)
+    except ValueError:
+        warnings.warn(
+            f"Invalid ARLOGI_LEVEL={raw!r}; expected level name "
+            "(TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL) or non-negative integer; "
+            f"falling back to {default_desc}.",
+            UserWarning,
+            skip_file_prefixes=(_ARLOGI_PACKAGE_PREFIX,),
+        )
+        return None
+
+
+def _parse_env_bool(env_var: str, default: bool) -> bool | None:
+    """Parse a boolean ARLOGI_* env var, warning and falling back on invalid values."""
+    raw = os.environ.get(env_var)
+    if raw is None:
+        return None
+    normalized = raw.strip().lower()
+    if not normalized:
+        return None
+    if normalized in _TRUE_ENV_VALUES:
+        return True
+    if normalized in _FALSE_ENV_VALUES:
+        return False
+    warnings.warn(
+        f"Invalid {env_var}={raw!r}; expected boolean (true/false, 1/0, yes/no, on/off); falling back to {default}.",
+        UserWarning,
+        skip_file_prefixes=(_ARLOGI_PACKAGE_PREFIX,),
+    )
+    return None
+
+
+def _parse_env_choice(env_var: str, valid_values: frozenset[str], default: str) -> str | None:
+    """Parse a case-insensitive enum ARLOGI_* env var, warning on invalid values."""
+    raw = os.environ.get(env_var)
+    if raw is None:
+        return None
+    normalized = raw.strip().lower()
+    if not normalized:
+        return None
+    if normalized in valid_values:
+        return normalized
+    valid = ", ".join(sorted(valid_values))
+    warnings.warn(
+        f"Invalid {env_var}={raw!r}; valid values: {valid}; falling back to {default!r}.",
+        UserWarning,
+        skip_file_prefixes=(_ARLOGI_PACKAGE_PREFIX,),
+    )
+    return None
+
+
+def resolve_env_overrides(exclude: Iterable[str] = ()) -> dict[str, Any]:
+    """Read ARLOGI_* overrides from os.environ for fields not in exclude."""
+    excluded = set(exclude)
+    overrides: dict[str, Any] = {}
+
+    if "level" not in excluded:
+        parsed_level = _parse_env_level()
+        if parsed_level is not None:
+            overrides["level"] = parsed_level
+
+    for field_name, env_var, default in _BOOL_ENV_SPECS:
+        if field_name not in excluded:
+            parsed_bool = _parse_env_bool(env_var, default)
+            if parsed_bool is not None:
+                overrides[field_name] = parsed_bool
+
+    for field_name, env_var, valid_values, default_choice in _CHOICE_ENV_SPECS:
+        if field_name not in excluded:
+            parsed_choice = _parse_env_choice(env_var, valid_values, default_choice)
+            if parsed_choice is not None:
+                overrides[field_name] = parsed_choice
+
+    return overrides
+
+
+def get_default_level() -> int:
+    """Get the default log level based on ARLOGI_LEVEL or the current environment.
+
+    Checks ``ARLOGI_LEVEL`` first; when unset or invalid, returns
+    ``logging.DEBUG`` in test mode for better test visibility,
+    otherwise ``logging.INFO``.
 
     Returns:
-        logging.DEBUG if in test mode, logging.INFO otherwise
+        Resolved integer log level
     """
-    return logging.DEBUG if is_test_mode() else logging.INFO
+    mode_default = logging.DEBUG if is_test_mode() else logging.INFO
+    default_name = "DEBUG" if mode_default == logging.DEBUG else "INFO"
+    env_level = _parse_env_level(default_desc=default_name)
+    return env_level if env_level is not None else mode_default

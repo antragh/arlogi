@@ -16,14 +16,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from rich.console import Console
+from rich.console import Console, Group
 from rich.logging import RichHandler
+from rich.text import Text
 
 from ._rotation import prune_archives
 from .config import (
+    PathPosition,
+    PathStyle,
     SyslogFormat,
     validate_base_dir,
     validate_json_file_name,
+    validate_path_position,
+    validate_path_style,
     validate_rotate_retention_count,
     validate_rotate_schedule,
     validate_syslog_format,
@@ -56,6 +61,8 @@ class ColoredConsoleHandler(RichHandler):
         level_styles: dict[str, str] | None = None,
         project_root: str | None = None,
         *args: Any,
+        path_position: PathPosition = "right",
+        path_style: PathStyle = "relative",
         **kwargs: Any,
     ):
         """Initialize the colored console handler.
@@ -67,13 +74,18 @@ class ColoredConsoleHandler(RichHandler):
             level_styles: Custom color styles per level (e.g., {"info": "blue"})
             project_root: Project root for relative path calculation
             *args: Additional positional arguments for RichHandler
+            path_position: Console path placement ("right", "above", or "below", default: "right")
+            path_style: Console path formatting ("relative" or "filename", default: "relative")
             **kwargs: Additional keyword arguments for RichHandler
         """
-        # Default level styles: INFO is lighter (grey75) than DEBUG/TRACE (grey37)
+        validated_position = validate_path_position(path_position)
+        validated_style = validate_path_style(path_style)
+
+        # Default level styles: INFO uses terminal default foreground; DEBUG/TRACE are muted (grey37)
         default_styles = {
             "trace": "grey37",
             "debug": "grey37",
-            "info": "grey75",
+            "info": "default",
             "warning": "yellow",
             "error": "red",
             "critical": "bold red",
@@ -96,9 +108,13 @@ class ColoredConsoleHandler(RichHandler):
             *args,
             show_time=show_time,
             show_level=show_level,
-            show_path=show_path,
+            show_path=bool(show_path and validated_position == "right"),
             **kwargs,
         )
+
+        self.show_path = show_path
+        self.path_position: PathPosition = validated_position
+        self.path_style: PathStyle = validated_style
 
         # Set level styles after initialization (for compatibility with older rich versions)
         self.level_styles = default_styles
@@ -148,6 +164,15 @@ class ColoredConsoleHandler(RichHandler):
         ColoredConsoleHandler._project_root_cache = os.getcwd()
         return ColoredConsoleHandler._project_root_cache
 
+    def _resolve_path(self, record: logging.LogRecord) -> str:
+        """Resolve the display path for a record according to path_style."""
+        if self.path_style == "filename":
+            return Path(record.pathname).name
+        try:
+            return os.path.relpath(record.pathname, self.project_root)
+        except (ValueError, OSError):
+            return Path(record.pathname).name
+
     def render(
         self,
         *,
@@ -155,7 +180,7 @@ class ColoredConsoleHandler(RichHandler):
         traceback: Any,
         message_renderable: Any,
     ) -> Any:
-        """Override render method to show relative paths from project root.
+        """Override render method to support configurable path layout and style.
 
         Args:
             record: The log record to render
@@ -165,20 +190,9 @@ class ColoredConsoleHandler(RichHandler):
         Returns:
             A renderable object for Rich to display
         """
-        from pathlib import Path
-
-        # Calculate relative path instead of just filename
-        try:
-            relpath = os.path.relpath(record.pathname, self.project_root)
-            path = relpath
-        except (ValueError, OSError):
-            # Fallback to filename if relative path calculation fails
-            path = Path(record.pathname).name
-
+        path = self._resolve_path(record) if self.show_path else None
         level = self.get_level_text(record)
         time_format = None if self.formatter is None else self.formatter.datefmt
-        from datetime import datetime
-
         log_time = datetime.fromtimestamp(record.created)
 
         log_renderable = self._log_render(
@@ -187,11 +201,18 @@ class ColoredConsoleHandler(RichHandler):
             log_time=log_time,
             time_format=time_format,
             level=level,
-            path=path,
+            path=path if self.path_position == "right" else None,
             line_no=record.lineno,
             link_path=None,  # Disable links to avoid file:// URLs
         )
-        return log_renderable
+        if not self.show_path or self.path_position == "right" or not path:
+            return log_renderable
+
+        label = f"{path}:{record.lineno}" if record.lineno else path
+        path_text = Text(label, style="log.path")
+        if self.path_position == "above":
+            return Group(path_text, log_renderable)
+        return Group(log_renderable, path_text)
 
     def get_level_text(self, record: logging.LogRecord) -> Any:
         """Get level text as a single character with styling.

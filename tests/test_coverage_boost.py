@@ -1,11 +1,14 @@
 """Additional unit tests to achieve high test coverage across arlogi modules."""
 
+import io
 import logging
 import os
+import sys
 import tempfile
 from unittest.mock import MagicMock, patch
 
 import pytest
+from rich.style import Style
 
 from arlogi.config import LoggingConfig
 from arlogi.config_builder import LoggingConfigBuilder
@@ -233,6 +236,35 @@ class TestHandlersCoverageEdgeCases:
     def test_colored_console_handler_custom_styles(self):
         handler = ColoredConsoleHandler(level_styles={"info": "bold green"})
         assert handler.level_styles["info"] == "bold green"
+
+    def test_colored_console_handler_default_styles_are_valid_rich_styles(self):
+        handler = ColoredConsoleHandler()
+        assert handler.level_styles["info"] == "default"
+        for style in handler.level_styles.values():
+            Style.parse(style)
+
+    def test_colored_console_handler_respects_no_color_env(self, monkeypatch):
+        monkeypatch.setenv("NO_COLOR", "1")
+        buf = io.StringIO()
+        monkeypatch.setattr(sys, "stdout", buf)
+
+        handler = ColoredConsoleHandler()
+        assert handler.console.no_color is True
+
+        record = logging.LogRecord(
+            name="test",
+            level=logging.WARNING,
+            pathname=__file__,
+            lineno=1,
+            msg="plain warning message",
+            args=(),
+            exc_info=None,
+        )
+        handler.emit(record)
+
+        output = buf.getvalue()
+        assert "plain warning message" in output
+        assert "\x1b[" not in output
 
     def test_colored_console_handler_root_fallback(self):
         with patch.object(ColoredConsoleHandler, "_project_root_cache", None):

@@ -129,6 +129,8 @@ def test_preexisting_logging_trace_still_completes_registration_and_supports_msg
         {"show_time": False},
         {"show_level": True},
         {"show_path": True},
+        {"path_position": "right"},
+        {"path_style": "relative"},
         {"syslog_address": "/dev/log"},
         {"syslog_format": "text"},
         {"rotate_schedule": None},

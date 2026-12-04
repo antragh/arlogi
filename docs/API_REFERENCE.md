@@ -57,7 +57,7 @@ LoggerFactory.apply_config(config)
 | `with_json_base_dir(base_dir)` | Enforce `base_dir` containment for `json_file_name` |
 | `with_json_console_only()` | Clear `json_file_name`, `json_file_base_dir`, and rotation settings and emit JSON to stderr |
 | `with_syslog(address="/dev/log", syslog_format="text")` | Enable syslog output and format |
-| `with_console_format(show_time=False, show_level=True, show_path=True)` | Configure Rich console formatting |
+| `with_console_format(show_time=False, show_level=True, show_path=True, path_position="right", path_style="relative")` | Configure Rich console formatting |
 | `with_rotation(schedule, retention_count=None)` | Configure JSON file rotation schedule and retention |
 | `build()` | Validate and return a frozen `LoggingConfig` |
 
@@ -78,6 +78,8 @@ LoggerFactory.apply_config(config)
 | `show_time`      | `bool`                          | `False`        | Show timestamps       |
 | `show_level`     | `bool`                          | `True`         | Show levels           |
 | `show_path`      | `bool`                          | `True`         | Show paths            |
+| `path_position`  | `"right" \| "above" \| "below"` | `"right"`      | Path placement        |
+| `path_style`     | `"relative" \| "filename"`      | `"relative"`   | Path display format   |
 
 **Methods:**
 
@@ -109,9 +111,28 @@ level_int = config.resolve_module_level("app.db", "DEBUG")
 
 ## Public API Functions
 
-### `setup_logging(..., *, json_file_base_dir=..., syslog_format=..., config=None)`
+### `setup_logging(..., *, json_file_base_dir=..., syslog_format=..., path_position=..., path_style=..., config=None)`
 
-Configure root logging using either keyword arguments or a pre-built `LoggingConfig` (never both: passing `config` alongside any explicit configuration keyword raises `ValueError`).
+Configure root logging using either keyword arguments or a pre-built `LoggingConfig` (never both: passing `config` alongside any explicit configuration keyword raises `ValueError`). When `config` is omitted, unspecified parameters honor `ARLOGI_*` environment variables (`explicit argument > ARLOGI_* > built-in default`); pre-built `LoggingConfig` instances, `setup_logging(config=...)`, and `LoggerFactory.apply_config()` ignore `ARLOGI_*`, and `is_test_mode()` remains strictly `sys.modules`-only. Invalid `ARLOGI_*` values emit a `UserWarning` and fall back to the built-in default.
+
+| Environment Variable | Target Parameter | Accepted Values | Built-in Default |
+| --- | --- | --- | --- |
+| `ARLOGI_LEVEL` | `level` | Case-insensitive level names (`TRACE`..`CRITICAL`, excluding `NOTSET`) or non-negative integer | `INFO` (`DEBUG` in `get_default_level()` test mode) |
+| `ARLOGI_SHOW_TIME` | `show_time` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `False` |
+| `ARLOGI_SHOW_LEVEL` | `show_level` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `True` |
+| `ARLOGI_SHOW_PATH` | `show_path` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `True` |
+| `ARLOGI_PATH_POSITION` | `path_position` | Case-insensitive `right`, `above`, `below` | `"right"` |
+| `ARLOGI_PATH_STYLE` | `path_style` | Case-insensitive `relative`, `filename` | `"relative"` |
+
+```dotenv
+# .env
+ARLOGI_LEVEL=DEBUG
+ARLOGI_SHOW_TIME=true
+ARLOGI_SHOW_LEVEL=true
+ARLOGI_SHOW_PATH=true
+ARLOGI_PATH_POSITION=above
+ARLOGI_PATH_STYLE=filename
+```
 
 ```python
 from arlogi import LoggingConfigBuilder, setup_logging
@@ -122,9 +143,11 @@ setup_logging(
     json_file_base_dir="/var/log/myapp",
     rotate_schedule="day",
     rotate_retention_count=7,
+    path_position="above",
+    path_style="filename",
 )
 
-# Or using a pre-built config:
+# Or using a pre-built config (unaffected by ARLOGI_*):
 cfg = LoggingConfigBuilder().with_level("DEBUG").build()
 setup_logging(config=cfg)
 ```
@@ -314,31 +337,37 @@ handler = ColoredConsoleHandler(
     show_time=True,
     show_level=True,
     show_path=True,
+    path_position="above",
+    path_style="filename",
     level_styles={"info": "blue", "error": "red"}
 )
 ```
 
 **Parameters:**
 
-| Parameter      | Type                     | Default         | Description                                     |
-| -------------- | ------------------------ | --------------- | ----------------------------------------------- |
-| `show_time`    | `bool`                   | `False`         | Show timestamps                                 |
-| `show_level`   | `bool`                   | `True`          | Show log levels                                 |
-| `show_path`    | `bool`                   | `True`          | Show file paths                                 |
-| `markup`       | `bool`                   | `False`         | Enable Rich markup in messages (default: False) |
-| `level_styles` | `Dict[str, str] \| None` | `None`          | Custom level colors                             |
-| `project_root` | `str \| None`            | `auto-detected` | Project root for paths                          |
+| Parameter      | Type                            | Default         | Description                                                  |
+| -------------- | ------------------------------- | --------------- | ------------------------------------------------------------ |
+| `show_time`    | `bool`                          | `False`         | Show timestamps                                              |
+| `show_level`   | `bool`                          | `True`          | Show log levels                                              |
+| `show_path`    | `bool`                          | `True`          | Show file paths                                              |
+| `path_position`| `"right" \| "above" \| "below"` | `"right"`       | Path placement (`"above"` / `"below"` use full message width)|
+| `path_style`   | `"relative" \| "filename"`      | `"relative"`    | Path format (`"relative"` or `"filename"`)                   |
+| `markup`       | `bool`                          | `False`         | Enable Rich markup in messages (default: False)              |
+| `level_styles` | `Dict[str, str] \| None`        | `None`          | Custom level colors                                          |
+| `project_root` | `str \| None`                   | `auto-detected` | Project root for paths                                       |
 
 **Level Color Options:**
 
-| Level    | Default Color | Alternative Colors            |
-| -------- | ------------- | ----------------------------- |
-| TRACE    | `grey37`      | `dim cyan`, `dim blue`        |
-| DEBUG    | `grey37`      | `dim cyan`, `grey50`          |
-| INFO     | `grey75`      | `white`, `green`              |
-| WARNING  | `yellow`      | `orange`, `bold yellow`       |
-| ERROR    | `red`         | `bold red`, `bright_red`      |
-| CRITICAL | `bold red`    | `red on white`, `reverse red` |
+| Level    | Default Color | Alternative Colors                   |
+| -------- | ------------- | ------------------------------------ |
+| TRACE    | `grey37`      | `dim cyan`, `dim blue`               |
+| DEBUG    | `grey37`      | `dim cyan`, `grey50`                 |
+| INFO     | `default`     | `white`, `green`                     |
+| WARNING  | `yellow`      | `orange3`, `dark_orange3`, `bold yellow` |
+| ERROR    | `red`         | `bold red`, `bright_red`             |
+| CRITICAL | `bold red`    | `red on white`, `reverse red`        |
+
+> **Note:** `ColoredConsoleHandler` honors non-empty `NO_COLOR` and `TERM=dumb` via Rich's `Console`, disabling ANSI color output without code changes.
 
 ---
 

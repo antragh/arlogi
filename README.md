@@ -123,6 +123,28 @@ logging.getLogger("some_lib").setLevel(logging.NOTSET)  # inherit from root
 
 ### Quick bootstrap example
 
+`arlogi` natively reads `ARLOGI_*` environment variables when arguments are omitted from `setup_logging()`, `LoggerFactory.setup()`, or `get_logger()` auto-initialization (precedence: `explicit argument > ARLOGI_* > default`; invalid env values emit `UserWarning` and fall back to defaults, while `config=...` and `is_test_mode()` remain unaffected by env vars):
+
+```dotenv
+# .env (loaded by your runtime or python-dotenv before calling setup_logging() / get_logger())
+ARLOGI_LEVEL=DEBUG
+ARLOGI_SHOW_TIME=true
+ARLOGI_SHOW_LEVEL=true
+ARLOGI_SHOW_PATH=true
+ARLOGI_PATH_POSITION=above
+ARLOGI_PATH_STYLE=filename
+```
+
+```python
+from arlogi import get_logger, setup_logging
+
+# Automatically picks up ARLOGI_* variables when omitted; explicit args always win
+setup_logging()
+logger = get_logger("my_app")
+```
+
+For apps that conditionally enable `arlogi`:
+
 ```python
 # bootstrap.py
 import os, logging
@@ -130,8 +152,7 @@ from arlogi import setup_logging
 
 def configure_logging():
     if os.getenv("USE_ARLOGI", "0") == "1":
-        level = os.getenv("ARLOGI_LEVEL", "INFO").upper()
-        setup_logging(level=level)
+        setup_logging()  # honors ARLOGI_LEVEL, ARLOGI_PATH_POSITION, etc.
     else:
         logging.basicConfig(level=logging.INFO)
 
@@ -201,7 +222,9 @@ setup_logging(
     json_file_name="logs/app.jsonl",
     show_time=True,
     show_level=True,
-    show_path=False
+    show_path=True,
+    path_position="above",   # "right" (default), "above", or "below"
+    path_style="filename",   # "relative" (default) or "filename"
 )
 ```
 
@@ -233,10 +256,12 @@ rotate_json_logger("audit")
 `arlogi` comes with a refined default color scheme:
 
 - **TRACE / DEBUG**: `grey37`
-- **INFO**: `grey75`
+- **INFO**: `default` (terminal default foreground)
 - **WARNING**: `yellow`
 - **ERROR**: `red`
 - **CRITICAL**: `bold red`
+
+Setting `NO_COLOR=1` (per [no-color.org](https://no-color.org)) or `TERM=dumb` disables ANSI colors immediately without code changes, which is useful on light or low-contrast terminal themes. To keep colors on a light background, enable minimum-contrast adjustment in your terminal emulator (such as VS Code's `terminal.integrated.minimumContrastRatio` or iTerm2's minimum contrast setting) or use a calibrated light palette.
 
 ## OpenTelemetry helpers (`arlogi[otel]`)
 

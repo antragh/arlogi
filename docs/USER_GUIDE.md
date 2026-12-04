@@ -249,8 +249,22 @@ setup_logging(
     use_syslog=True,
     show_time=True,
     show_level=True,
-    show_path=True
+    show_path=True,
+    path_position="above",   # "right" (default), "above", or "below"
+    path_style="filename",   # "relative" (default) or "filename"
 )
+```
+
+When omitted from `setup_logging()`, `LoggerFactory.setup()`, or `get_logger()` auto-initialization, `level`, `show_time`, `show_level`, `show_path`, `path_position`, and `path_style` also honor `ARLOGI_LEVEL`, `ARLOGI_SHOW_TIME`, `ARLOGI_SHOW_LEVEL`, `ARLOGI_SHOW_PATH`, `ARLOGI_PATH_POSITION`, and `ARLOGI_PATH_STYLE` (precedence: `explicit argument > ARLOGI_* > built-in default`; invalid values emit `UserWarning` and fall back to defaults, while `config=...` objects and `is_test_mode()` ignore env vars).
+
+```dotenv
+# .env (load with python-dotenv or your process manager)
+ARLOGI_LEVEL=DEBUG
+ARLOGI_SHOW_TIME=true
+ARLOGI_SHOW_LEVEL=true
+ARLOGI_SHOW_PATH=true
+ARLOGI_PATH_POSITION=above
+ARLOGI_PATH_STYLE=filename
 ```
 
 ---
@@ -326,11 +340,13 @@ from arlogi.handlers import ColoredConsoleHandler
 
 logger = get_logger(__name__)
 
-# Custom colors
+# Custom colors and full-width path above message
 handler = ColoredConsoleHandler(
     show_time=True,
     show_level=True,
     show_path=True,
+    path_position="above",
+    path_style="filename",
     level_styles={
         "info": "blue",
         "warning": "yellow",
@@ -341,9 +357,23 @@ handler = ColoredConsoleHandler(
 
 **Available Color Options:**
 
-- `grey37`, `grey50`, `grey75`
+- `default`, `grey37`, `grey50`, `grey74`
 - `blue`, `cyan`, `green`, `yellow`, `red`
 - `bold blue`, `bold red`, etc.
+
+#### Disabling Colors and Light Terminal Themes
+
+If logs are hard to read on a light or low-contrast terminal background, set a non-empty `NO_COLOR` variable (following [no-color.org](https://no-color.org)) or `TERM=dumb` to disable ANSI colors even when stdout is a TTY:
+
+```bash
+NO_COLOR=1 python your_app.py
+```
+
+To keep colored output on a light background, either choose a calibrated light terminal palette (such as Solarized Light, Catppuccin Latte, Gruvbox Light, or One Light) or enable terminal minimum-contrast enforcement:
+
+- **VS Code**: `"terminal.integrated.minimumContrastRatio": 4.5`
+- **iTerm2**: *Profiles → Colors → Minimum contrast*
+- **Windows Terminal**: `"adjustIndistinguishableColors": "indexed"` (or `"always"`)
 
 ### JSON Logger
 
