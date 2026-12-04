@@ -22,12 +22,25 @@ from arlogi.config import VALID_SYSLOG_FORMATS, validate_syslog_format
 from arlogi.handlers import ArlogiSyslogHandler, SyslogJSONFormatter
 
 
+class _FakeSocket:
+    """Minimal socket stub representing an open descriptor until closed."""
+
+    def __init__(self) -> None:
+        self._open = True
+
+    def fileno(self) -> int:
+        return 3 if self._open else -1
+
+    def close(self) -> None:
+        self._open = False
+
+
 def _fake_syslog_init(self, address="/dev/log", facility=logging.handlers.SysLogHandler.LOG_USER, socktype=None):
     logging.Handler.__init__(self)
     self.address = address
     self.facility = facility
     self.socktype = socktype
-    self.socket = None
+    self.socket = _FakeSocket()
 
 
 def _make_record(

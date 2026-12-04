@@ -66,25 +66,26 @@ class TestHandlerCleanup:
         good_cfg = LoggingConfig(json_file_name=str(tmp_path / "good.jsonl"))
         LoggerFactory._clear_and_add_handlers(good_cfg)
         root = logging.getLogger()
-        working_handlers = root.handlers[:]
-        assert len(working_handlers) == 2
+        try:
+            working_handlers = root.handlers[:]
+            assert len(working_handlers) == 2
 
-        bad_cfg = LoggingConfig(
-            json_file_name=str(tmp_path / "partial.jsonl"),
-            use_syslog=True,
-            syslog_address=("invalid_host_that_does_not_exist_9999.invalid", 99999),
-        )
-        with pytest.raises((OSError, socket.gaierror)):
-            LoggerFactory._clear_and_add_handlers(bad_cfg)
+            bad_cfg = LoggingConfig(
+                json_file_name=str(tmp_path / "partial.jsonl"),
+                use_syslog=True,
+                syslog_address="/nonexistent_arlogi_syslog_socket_path",
+            )
+            with pytest.raises((OSError, socket.gaierror)):
+                LoggerFactory._clear_and_add_handlers(bad_cfg)
 
-        assert root.handlers == working_handlers
-        for h in working_handlers:
-            assert not getattr(getattr(h, "stream", None), "closed", False)
-
-        # Clean up root handlers added in test
-        for h in root.handlers[:]:
-            root.removeHandler(h)
-            h.close()
+            assert root.handlers == working_handlers
+            for h in working_handlers:
+                assert not getattr(getattr(h, "stream", None), "closed", False)
+        finally:
+            # Clean up root handlers added in test
+            for h in root.handlers[:]:
+                root.removeHandler(h)
+                h.close()
 
     def test_fresh_subprocess_dedicated_loggers_and_uncreated_cleanup_noop(self, tmp_path):
         import subprocess

@@ -812,11 +812,11 @@ class ArlogiSyslogHandler(logging.handlers.SysLogHandler):
         socktype: int | None,
         formatter: logging.Formatter,
     ) -> None:
-        """Initialize SysLogHandler and reject silent Unix socket connection failures."""
+        """Initialize SysLogHandler and reject silent socket connection failures."""
         super().__init__(address=address, facility=facility, socktype=socktype)
-        if isinstance(address, str) and not self._has_live_socket():
+        if not self._has_live_socket():
             self._close_socket_locked()
-            raise OSError(f"Failed to connect to syslog Unix socket: {address!r}")
+            raise OSError(f"Failed to connect to syslog address: {address!r}")
         self.setFormatter(formatter)
 
     def _init_dev_log_fallback(

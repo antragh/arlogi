@@ -3,6 +3,7 @@
 import io
 import logging
 import os
+import re
 import sys
 import tempfile
 from unittest.mock import MagicMock, patch
@@ -199,8 +200,11 @@ class TestSyslogLoggerAndCleanupCoverage:
             ArlogiSyslogHandler(address="/nonexistent_socket_path_12345")
 
     def test_arlogi_syslog_handler_raises_on_non_dev_log_error(self):
-        with pytest.raises(OSError):
-            ArlogiSyslogHandler(address=("invalid_host_that_does_not_exist_9999", 99999))
+        import socket
+
+        with patch("socket.getaddrinfo", side_effect=socket.gaierror("DNS lookup failed")):
+            with pytest.raises(OSError):
+                ArlogiSyslogHandler(address=("invalid_host_that_does_not_exist_9999", 99999))
 
     def test_arlogi_syslog_handler_all_fallback_fails(self):
         # When both /dev/log and localhost fail, handler should degrade gracefully without crashing
@@ -223,11 +227,44 @@ class TestSyslogLoggerAndCleanupCoverage:
         finally:
             handler.close()
 
+    def test_arlogi_syslog_handler_custom_tuple_silent_socket_none_raises(self):
+        def _silent_none_init(
+            self, address="/dev/log", facility=logging.handlers.SysLogHandler.LOG_USER, socktype=None
+        ):
+            logging.Handler.__init__(self)
+            self.address = address
+            self.facility = facility
+            self.socktype = socktype
+            self.socket = None
+
+        with patch("logging.handlers.SysLogHandler.__init__", new=_silent_none_init):
+            with pytest.raises(OSError, match="Failed to connect to syslog address"):
+                ArlogiSyslogHandler(address=("unreachable.invalid", 99999))
+
     def test_arlogi_syslog_handler_dev_log_exists_but_fails(self):
+        class _DummySocket:
+            def fileno(self) -> int:
+                return 3
+
+            def close(self) -> None:
+                pass
+
+        def _fail_first(self, address="/dev/log", facility=logging.handlers.SysLogHandler.LOG_USER, socktype=None):
+            if address == "/dev/log":
+                raise OSError("Connection refused")
+            logging.Handler.__init__(self)
+            self.address = address
+            self.facility = facility
+            self.socktype = socktype
+            self.socket = _DummySocket()
+
         with patch("os.path.exists", return_value=True):
-            with patch("logging.handlers.SysLogHandler.__init__", side_effect=[OSError("Connection refused"), None]):
+            with patch("logging.handlers.SysLogHandler.__init__", new=_fail_first):
                 handler = ArlogiSyslogHandler(address="/dev/log")
-                assert handler._failed is False
+                try:
+                    assert handler._failed is False
+                finally:
+                    handler.close()
 
 
 class TestHandlersCoverageEdgeCases:
@@ -244,6 +281,7 @@ class TestHandlersCoverageEdgeCases:
             Style.parse(style)
 
     def test_colored_console_handler_respects_no_color_env(self, monkeypatch):
+        monkeypatch.setenv("TERM", "xterm-256color")
         monkeypatch.setenv("NO_COLOR", "1")
         buf = io.StringIO()
         monkeypatch.setattr(sys, "stdout", buf)
@@ -264,7 +302,21 @@ class TestHandlersCoverageEdgeCases:
 
         output = buf.getvalue()
         assert "plain warning message" in output
-        assert "\x1b[" not in output
+        # NO_COLOR disables ANSI foreground/background color SGR codes while keeping non-color attributes (e.g., dim).
+        assert not re.search(r"\x1b\[[0-9;]*(?:3[0-9]|4[0-9]|9[0-7]|10[0-7])m", output)
+
+        monkeypatch.delenv("NO_COLOR", raising=False)
+        monkeypatch.setenv("TERM", "dumb")
+        dumb_buf = io.StringIO()
+        monkeypatch.setattr(sys, "stdout", dumb_buf)
+
+        dumb_handler = ColoredConsoleHandler()
+        assert dumb_handler.console.color_system is None
+        dumb_handler.emit(record)
+
+        dumb_output = dumb_buf.getvalue()
+        assert "plain warning message" in dumb_output
+        assert "\x1b[" not in dumb_output
 
     def test_colored_console_handler_root_fallback(self):
         with patch.object(ColoredConsoleHandler, "_project_root_cache", None):
