@@ -1,3 +1,9 @@
+## v0.612.2 (2026-12-04)
+
+### Feat
+
+- add console path layout, ARLOGI_* env overrides, and default INFO color
+
 ## v0.612.1 (2026-12-01)
 
 ### Fix
