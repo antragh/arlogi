@@ -1,3 +1,9 @@
+## v0.612.3 (2026-12-04)
+
+### Fix
+
+- fail fast on silent syslog socket failure in Python 3.13.18+ and harden NO_COLOR test
+
 ## v0.612.2 (2026-12-04)
 
 ### Feat
