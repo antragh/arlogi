@@ -511,6 +511,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#console-path-layout-and-environment-overrides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console Path Layout and Environment Overrides
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1840,6 +1851,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#console-path-layout-and-environment-overrides" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Console Path Layout and Environment Overrides
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -2413,6 +2435,8 @@
         +bool show_time
         +bool show_level
         +bool show_path
+        +str path_position
+        +str path_style
         +resolved_level() int
         +show_console() bool
         +has_json_output() bool
@@ -2483,7 +2507,11 @@
         extends RichHandler
         -level_styles: dict
         -project_root: str
+        +bool show_path
+        +str path_position
+        +str path_style
         +_find_project_root() str
+        +_resolve_path(record) str
         +render(record, traceback, message) Any
         +get_level_text(record) Any
         +render_message(record, message) Any
@@ -2523,6 +2551,9 @@
     ArlogiSyslogHandler ..&gt; SyslogJSONFormatter : uses</code></pre>
 <h3 id="syslog-formatting-and-transport">Syslog Formatting and Transport</h3>
 <p><code>ArlogiSyslogHandler</code> accepts <code>syslog_format="text"</code> (default: <code>%(name)s[%(process)d]: %(levelname)s: %(message)s</code>) or <code>syslog_format="json"</code>, which attaches <code>SyslogJSONFormatter</code> to emit single-line RFC 3164-prefixed frames (<code>&lt;name&gt;[&lt;pid&gt;]: {...}</code>). For large JSON payloads or multi-line tracebacks, prefer a local Unix domain socket (<code>/dev/log</code>) or TCP (<code>socktype=socket.SOCK_STREAM</code>) over UDP (<code>SOCK_DGRAM</code>) to avoid MTU truncation.</p>
+<h3 id="console-path-layout-and-environment-overrides">Console Path Layout and Environment Overrides</h3>
+<p><code>ColoredConsoleHandler</code> supports <code>path_position</code> (<code>"right"</code>, <code>"above"</code>, <code>"below"</code>, default <code>"right"</code>) and <code>path_style</code> (<code>"relative"</code>, <code>"filename"</code>, default <code>"relative"</code>). <code>RichHandler._log_render.show_path</code> is fixed at construction (<code>show_path and path_position == "right"</code>) for thread safety; <code>"above"</code> and <code>"below"</code> modes wrap a literal <code>Text(..., style="log.path")</code> and the message grid in <code>rich.console.Group</code> so messages span full terminal width.</p>
+<p>When <code>config</code> is omitted from <code>setup_logging()</code> or <code>LoggerFactory.setup()</code>, or during <code>get_logger()</code> auto-initialization, <code>arlogi</code> reads <code>ARLOGI_LEVEL</code>, <code>ARLOGI_SHOW_TIME</code>, <code>ARLOGI_SHOW_LEVEL</code>, <code>ARLOGI_SHOW_PATH</code>, <code>ARLOGI_PATH_POSITION</code>, and <code>ARLOGI_PATH_STYLE</code> from <code>os.environ</code> (compatible with <code>.env</code> loaders such as <code>python-dotenv</code>) with precedence <code>explicit argument &gt; ARLOGI_* &gt; built-in default</code>, emitting <code>UserWarning</code> and falling back on invalid env values while leaving <code>config=...</code>, <code>LoggingConfig()</code>, and <code>is_test_mode()</code> unaffected.</p>
 <hr />
 <h2 id="design-patterns">Design Patterns</h2>
 <h3 id="factory-pattern">Factory Pattern</h3>
@@ -2839,6 +2870,10 @@
 <td>Validates on init, raises ValueError</td>
 </tr>
 <tr>
+<td>Env Overrides</td>
+<td><code>ARLOGI_*</code> invalid values emit <code>UserWarning</code> and fall back (<code>config=</code> and <code>is_test_mode()</code> ignore env vars)</td>
+</tr>
+<tr>
 <td>HandlerFactory</td>
 <td>Raises ValueError for invalid config</td>
 </tr>
@@ -2862,7 +2897,7 @@
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">is_test_mode</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    <span class="k">return</span> <span class="s2">&quot;pytest&quot;</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span> <span class="ow">or</span> <span class="s2">&quot;unittest&quot;</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span>
 </span></code></pre></div>
-<p><code>PYTEST_CURRENT_TEST</code> is intentionally ignored so externally controlled environment variables cannot suppress handlers in production processes.</p>
+<p><code>PYTEST_CURRENT_TEST</code> and <code>ARLOGI_*</code> are intentionally ignored by <code>is_test_mode()</code> so externally controlled environment variables cannot suppress handlers in production processes. <code>get_default_level()</code> checks <code>ARLOGI_LEVEL</code> first (emitting <code>UserWarning</code> and falling back if invalid) before returning <code>DEBUG</code> in test mode or <code>INFO</code> in production.</p>
 <p>In test mode:</p>
 <ul>
 <li>Default level is DEBUG (not INFO)</li>
