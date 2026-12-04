@@ -1,6 +1,6 @@
 # Arlogi API Reference
 
-Complete API reference for the arlogi logging library v0.612.2.
+Complete API reference for the arlogi logging library v0.612.3.
 
 ---
 
@@ -749,6 +749,7 @@ All arlogi functions handle errors gracefully:
 
 | Version         | Changes                                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 0.612.3         | Fail fast on silent syslog socket failures across all addresses and stabilize `NO_COLOR` / `TERM=dumb` CI test coverage   |
 | 0.612.2         | Configurable console path layout (`path_position`/`path_style`), `ARLOGI_*` env overrides, and `"default"` INFO console color / `NO_COLOR` |
 | 0.612.1         | Harden rotation collision check (`os.path.lexists`), console-only builder reset, and OTLP empty path segment validation  |
 | 0.612.0         | Syslog JSON format support, shared rotation helper, OTel/logging lifecycle hardening, Graphify removal, and docs/CI sync |
