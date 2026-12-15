@@ -60,6 +60,7 @@ class TestHandlerCleanup:
         # Handler1 should be closed and removed
         assert handler1 not in logger2.handlers
 
+    @pytest.mark.invariant("INV-FACTORY-002")
     def test_clear_and_add_handlers_rolls_back_and_preserves_existing_on_failure(self, tmp_path):
         import socket
 
@@ -87,6 +88,7 @@ class TestHandlerCleanup:
                 root.removeHandler(h)
                 h.close()
 
+    @pytest.mark.invariant("INV-FACTORY-001")
     def test_fresh_subprocess_dedicated_loggers_and_uncreated_cleanup_noop(self, tmp_path):
         import subprocess
         import sys
@@ -224,6 +226,7 @@ class TestJSONHandlerResourceManagement:
 
         assert not original_stderr.closed
 
+    @pytest.mark.invariant("INV-JSON-003")
     def test_json_handler_post_close_emit_is_silent_noop(self, capsys):
         import sys
 
@@ -246,6 +249,7 @@ class TestJSONHandlerResourceManagement:
 class TestSyslogHandlerResourceManagement:
     """Test ArlogiSyslogHandler socket cleanup on failure and close."""
 
+    @pytest.mark.invariant("INV-SYSLOG-002")
     def test_syslog_handler_releases_socket_when_emit_marks_failed(self):
         from unittest.mock import patch
 
@@ -264,6 +268,7 @@ class TestSyslogHandlerResourceManagement:
         assert handler.socket is None
         assert sock.fileno() == -1
 
+    @pytest.mark.invariant("INV-SYSLOG-002")
     def test_syslog_handler_failed_init_close_is_idempotent(self):
         from unittest.mock import patch
 
@@ -276,6 +281,7 @@ class TestSyslogHandlerResourceManagement:
             handler.close()
             handler.close()
 
+    @pytest.mark.invariant("INV-SYSLOG-002")
     def test_syslog_handler_post_close_emit_does_not_reopen_socket(self):
         import gc
         import warnings

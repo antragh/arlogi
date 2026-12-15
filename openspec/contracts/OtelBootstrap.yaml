@@ -1,0 +1,99 @@
+component: OtelBootstrap
+symbol: arlogi.otel.bootstrap
+intent: >
+  Bootstraps and tears down optional OpenTelemetry tracing, metrics, and log
+  correlation while preserving external global providers, redacting OTLP
+  endpoint errors, avoiding thread leaks, and keeping core arlogi SDK-free.
+adr: []
+boundaries:
+  forbidden_imports:
+    - rich
+    - arlogi.factory
+    - arlogi.handlers
+lifecycle:
+  states:
+    - uninitialized
+    - active
+    - external_preserved
+    - shut_down
+  forbidden_transitions:
+    - hijack or shut down a foreign global TracerProvider or MeterProvider
+    - leak raw OTLP credentials, query params, or fragments in ValueError
+    - leak background exporter threads on invalid OTLP endpoint rejection
+concurrency:
+  model: >
+    Serialized by module-level _lock for setup/shutdown/log-correlation, with
+    proxy._lock -> meter._lock ordering during MeterProvider slot reset.
+  cleanup: >
+    shutdown_tracing() and shutdown_metrics() always clear cached and global
+    provider state in finally blocks so subsequent setup calls succeed cleanly.
+invariants:
+  - id: INV-OTEL-001
+    statement: >
+      setup_tracing() and setup_metrics() never hijack or shut down a foreign
+      process-global TracerProvider or MeterProvider.
+    check_kind: lifecycle
+  - id: INV-OTEL-002
+    statement: >
+      OTLP endpoint validation rejects malformed URLs without leaking background
+      threads and redacts credentials, query strings, fragments, and control
+      tails from ValueError messages; OTEL_EXPORTER_OTLP_HEADERS never leaks.
+    check_kind: canary
+  - id: INV-OTEL-003
+    statement: >
+      Core arlogi, bare arlogi.otel, and arlogi.otel.decorator maintain an
+      SDK-free import boundary (never eagerly importing opentelemetry-sdk).
+    check_kind: isolation
+  - id: INV-OTEL-004
+    statement: >
+      shutdown_tracing() and shutdown_metrics() clear state even when shutdown
+      raises, enabling clean restarts, @traced never caches ProxyTracerProvider,
+      and install_log_correlation() is idempotent.
+    check_kind: lifecycle
+public_contracts:
+  - method: setup_tracing
+    forbids:
+      - hijacking a foreign global TracerProvider
+      - leaking raw OTLP endpoint secrets or background threads on invalid URL
+    guarantees:
+      - idempotent provider setup with validated OTLP endpoint and rotating JSONL exporter
+    enforces:
+      - INV-OTEL-001
+      - INV-OTEL-002
+      - INV-OTEL-003
+    fail_mode: fail-fast sanitized ValueError on invalid OTLP endpoint
+  - method: shutdown_tracing
+    forbids:
+      - leaving stale cached provider state when provider.shutdown() raises
+    guarantees:
+      - clears cached and global TracerProvider state in finally for clean restart
+    enforces:
+      - INV-OTEL-004
+    fail_mode: idempotent no-op when uninitialized; clears state on error
+  - method: setup_metrics
+    forbids:
+      - hijacking a foreign global MeterProvider
+      - leaking raw OTLP endpoint secrets or background threads on invalid URL
+    guarantees:
+      - idempotent provider setup with validated OTLP endpoint and rotating JSONL exporter
+    enforces:
+      - INV-OTEL-001
+      - INV-OTEL-002
+      - INV-OTEL-003
+    fail_mode: fail-fast sanitized ValueError on invalid OTLP endpoint
+  - method: shutdown_metrics
+    forbids:
+      - leaving stale cached provider state when provider.shutdown() raises
+    guarantees:
+      - clears cached, global, and proxy MeterProvider state in finally for clean restart
+    enforces:
+      - INV-OTEL-004
+    fail_mode: idempotent no-op when uninitialized; clears state on error
+  - method: install_log_correlation
+    forbids:
+      - wrapping the LogRecordFactory multiple times
+    guarantees:
+      - stamps active trace_id and span_id onto LogRecords idempotently
+    enforces:
+      - INV-OTEL-004
+    fail_mode: idempotent installation under _lock

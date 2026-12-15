@@ -1,0 +1,72 @@
+component: ArlogiSyslogHandler
+symbol: arlogi.handlers.ArlogiSyslogHandler
+intent: >
+  Sends structured JSON logs to local or remote syslog endpoints with
+  fail-fast socket liveness verification for custom addresses, graceful
+  /dev/log fallback, OSError failure latching, and idempotent socket cleanup.
+adr: []
+boundaries:
+  forbidden_imports:
+    - opentelemetry
+    - opentelemetry.sdk
+    - arlogi.otel
+lifecycle:
+  states:
+    - connected
+    - degraded_noop
+    - failed
+    - closed
+  forbidden_transitions:
+    - accept silent socket=None or fileno()==-1 on custom syslog addresses
+    - reopen socket on emit() after close() or _failed latch
+concurrency:
+  model: >
+    Protected by logging.Handler lock across emit(), handleError(), and close().
+  cleanup: >
+    close() releases any open socket under lock idempotently and sets closed
+    state so post-close emit() calls are no-ops.
+invariants:
+  - id: INV-SYSLOG-001
+    statement: >
+      Custom syslog targets enforce a fail-fast socket liveness barrier
+      (socket is not None and socket.fileno() != -1) covering Python 3.13.18+
+      SysLogHandler silent failure behavior (commit 2950609).
+    check_kind: lifecycle
+  - id: INV-SYSLOG-002
+    statement: >
+      OSError during emit latches _failed and releases the socket, close() is
+      idempotent and lock-protected, and post-close emit never reopens sockets.
+    check_kind: lifecycle
+public_contracts:
+  - method: __init__
+    forbids:
+      - silently succeeding with a dead socket for custom addresses
+    guarantees:
+      - verifies live socket on custom targets and degrades gracefully on /dev/log
+    enforces:
+      - INV-SYSLOG-001
+    fail_mode: fail-fast OSError on custom address; fail-open on default /dev/log
+  - method: emit
+    forbids:
+      - reopening sockets after close() or _failed latch
+    guarantees:
+      - returns immediately when closed or failed without raising to caller
+    enforces:
+      - INV-SYSLOG-002
+    fail_mode: fail-open latching _failed on OSError
+  - method: handleError
+    forbids:
+      - leaving broken sockets open after OSError
+    guarantees:
+      - latches _failed and releases socket on OSError
+    enforces:
+      - INV-SYSLOG-002
+    fail_mode: fail-open non-fatal error handling
+  - method: close
+    forbids:
+      - raising on repeated close or failed-init close
+    guarantees:
+      - closes socket idempotently under handler lock
+    enforces:
+      - INV-SYSLOG-002
+    fail_mode: idempotent cleanup

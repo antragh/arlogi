@@ -7,7 +7,7 @@ context: |
 
   Project: arlogi — Python >=3.13 structured & colored logging library with Rich console output, JSON/JSONL file rotation, Syslog fallback, and optional OpenTelemetry tracing/metrics/log-correlation (`arlogi[otel]`).
   Package layout: `src/arlogi/` (core: `config.py`, `config_builder.py`, `levels.py`, `types.py`, `handlers.py`, `handler_factory.py`, `factory.py`; optional OTEL subpackage: `src/arlogi/otel/` with lazy `__getattr__` boundary).
-  Toolchain: `uv`, Hatchling build backend, `ruff` (`check` + `format`, max-complexity=10), `ty` static type checker, `pytest` (`tests/`), MkDocs Material (`docs/`), Commitizen (`cz`).
+  Toolchain: `uv`, Hatchling build backend, `ruff` (`check` + `format`, max-complexity=10), `mypy` static type checker, `pytest` (`tests/`), MkDocs Material (`docs/`), Commitizen (`cz`).
 
   Core Architectural & Security Invariants:
   - Minimal core runtime dependencies (`rich` only); OpenTelemetry SDK/exporters stay strictly in optional `[project.optional-dependencies].otel`, and `arlogi.otel` / `arlogi.otel.decorator` MUST NOT eagerly import `opentelemetry-sdk`.

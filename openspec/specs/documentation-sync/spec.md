@@ -88,22 +88,22 @@ Published documentation pages included in MkDocs navigation SHALL NOT instruct u
 
 ### Requirement: Contributor commands match CI gates
 
-`README.md` and `docs/DEVELOPER_GUIDE.md` SHALL document the same lint, format-check, test, and strict documentation-build commands and dependency-isolation flags that the CI workflows enforce, and `docs/DEVELOPER_GUIDE.md` release instructions SHALL match Commitizen + tag-triggered release automation.
+`README.md` and `docs/DEVELOPER_GUIDE.md` SHALL document the same lint, format-check, type-check, contract-check, test, and strict documentation-build commands and dependency-isolation flags that CI enforces, plus `./check` for local offline verification. `docs/DEVELOPER_GUIDE.md` release instructions SHALL match Commitizen + tag-triggered automation in `CLAUDE.md`.
 
 #### Scenario: README development section mirrors CI
 
 - **WHEN** a contributor reads the `README.md` Development section
-- **THEN** it lists `uv run ruff check src/ tests/`, `uv run ruff format --check src/ tests/`, `uv run pytest`, and `uv run mkdocs build --strict`
+- **THEN** it lists `./check`, `uv run ruff check src/ tests/ scripts/`, `uv run ruff format --check src/ tests/ scripts/`, `uv run mypy src`, `uv run python scripts/check_contracts.py`, `uv run pytest`, and `uv run mkdocs build --strict`
 
 #### Scenario: Developer guide CI snippet mirrors the workflow
 
 - **WHEN** the GitHub Actions snippet in `docs/DEVELOPER_GUIDE.md` is compared with `.github/workflows/ci.yml`
-- **THEN** both use the same `permissions: contents: read`, `no-otel`/`otel` matrix legs, and dependency-isolation flags (`--frozen --no-dev`, `--no-sync`) on `uv sync` and `uv run`
+- **THEN** both use the same `permissions: contents: read`, `no-otel`/`otel` matrix legs, dependency-isolation flags (`--frozen --no-dev`, `--no-sync`), and `ruff` (`src/ tests/ scripts/`), `mypy src`, and `python scripts/check_contracts.py` checks on the `run-lint == 'true'` leg
 
 #### Scenario: Developer guide commands and release checklist match CI and CLAUDE.md
 
 - **WHEN** `docs/DEVELOPER_GUIDE.md` contributor commands and release checklist are compared against `.github/workflows/ci.yml`, `.github/workflows/publish.yml`, and `CLAUDE.md`
-- **THEN** contributor commands use `src/ tests/`, include `uv run ruff format --check src/ tests/` and `uv run mkdocs build --strict`, and the release checklist prescribes `uv run cz bump` + tag push rather than manual edits and local `uv publish`
+- **THEN** contributor commands include `./check`, `src/ tests/ scripts/` for `ruff`, `mypy src`, `python scripts/check_contracts.py`, and `uv run mkdocs build --strict`, and the release checklist prescribes `uv run cz bump` + tag push rather than manual edits and local `uv publish`
 
 ### Requirement: Syslog format documentation
 
@@ -113,3 +113,12 @@ Published documentation (`README.md`, `docs/API_REFERENCE.md`, `docs/CONFIGURATI
 
 - **WHEN** a reader consults `README.md`, `docs/API_REFERENCE.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/USER_GUIDE.md`, and `docs/ARCHITECTURE.md` for syslog JSON configuration
 - **THEN** every file explicitly names `SyslogJSONFormatter`, documents valid `syslog_format` literals (`"text"` / `"json"`), shows the `<name>[<pid>]: {...}` wire format and TCP/Unix guidance in prose, and `uv run mkdocs build --strict` exits 0
+
+### Requirement: Console path layout and ARLOGI_* environment documentation
+
+Published documentation (`README.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/API_REFERENCE.md`, `docs/USER_GUIDE.md`, and `docs/ARCHITECTURE.md`) SHALL document `path_position` (`"right"`, `"above"`, `"below"`), `path_style` (`"relative"`, `"filename"`), and all six `ARLOGI_*` environment variables with `.env` examples, precedence rules (`explicit argument > ARLOGI_* > default`), `config=` isolation, and invalid-value `UserWarning` fallback behavior.
+
+#### Scenario: Guides and API reference document console path layout and ARLOGI_* accurately
+
+- **WHEN** a reader inspects `README.md`, `docs/CONFIGURATION_GUIDE.md`, `docs/API_REFERENCE.md`, `docs/USER_GUIDE.md`, and `docs/ARCHITECTURE.md`
+- **THEN** `path_position`, `path_style`, `.env` configuration examples, all six `ARLOGI_*` variables (`ARLOGI_LEVEL`, `ARLOGI_SHOW_TIME`, `ARLOGI_SHOW_LEVEL`, `ARLOGI_SHOW_PATH`, `ARLOGI_PATH_POSITION`, `ARLOGI_PATH_STYLE`), precedence, `config=` isolation, and `is_test_mode()` independence are accurately documented, and `uv run mkdocs build --strict` exits 0

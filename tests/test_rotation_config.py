@@ -189,6 +189,7 @@ def test_builder_with_json_console_only_clears_base_dir():
 
 
 @pytest.mark.parametrize("bad_base_dir", ["", "   ", 123, True, "\x00"])
+@pytest.mark.invariant("INV-JSON-002")
 def test_invalid_json_file_base_dir_rejected_without_side_effects(tmp_path, monkeypatch, bad_base_dir):
     monkeypatch.chdir(tmp_path)
 

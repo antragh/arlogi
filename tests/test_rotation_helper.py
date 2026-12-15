@@ -4,9 +4,12 @@ import subprocess
 import sys
 from unittest.mock import patch
 
+import pytest
+
 from arlogi._rotation import prune_archives
 
 
+@pytest.mark.invariant("INV-JSON-003")
 def test_prune_archives_ignores_directories_and_symlinks(tmp_path):
     pattern = re.compile(r"^app-(?P<stamp>\d{4}-\d{2}-\d{2})(?:\.(?P<suffix>\d+))?\.jsonl$")
     real_old = tmp_path / "app-2026-06-10.jsonl"
@@ -81,6 +84,7 @@ def test_prune_archives_swallows_os_errors(tmp_path):
     assert (tmp_path / "app-2026-06-02.jsonl").exists()
 
 
+@pytest.mark.invariant("INV-OTEL-003")
 def test_core_and_rotation_import_loads_no_opentelemetry():
     code = (
         "import sys; "

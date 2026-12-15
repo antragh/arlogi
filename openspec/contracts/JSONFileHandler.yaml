@@ -1,0 +1,80 @@
+component: JSONFileHandler
+symbol: arlogi.handlers.JSONFileHandler
+intent: >
+  Writes single-line JSONL log records to disk with strict base_dir path
+  containment, pre-filesystem parameter validation, non-fatal rotation and
+  regular-file-only archive pruning, and safe closed-handler semantics.
+adr: []
+boundaries:
+  forbidden_imports:
+    - opentelemetry
+    - opentelemetry.sdk
+    - arlogi.otel
+lifecycle:
+  states:
+    - open
+    - rotating
+    - closed
+  forbidden_transitions:
+    - reopen file stream after close()
+    - write outside configured base_dir
+    - prune directories or symlinks during archive cleanup
+concurrency:
+  model: >
+    Serialized via logging.Handler lock for emit(), rotate_now(), and close().
+  cleanup: >
+    close() flushes and closes the underlying stream idempotently and latches
+    closed state so subsequent emit() calls never reopen the file.
+invariants:
+  - id: INV-JSON-001
+    statement: >
+      JSONFormatter and SyslogJSONFormatter produce crash-free single-line JSON
+      with protected envelope keys, and ColoredConsoleHandler defaults to
+      markup=False.
+    check_kind: property
+  - id: INV-JSON-002
+    statement: >
+      JSONFileHandler enforces strict base_dir path containment and rejects
+      invalid parameters before touching the filesystem.
+    check_kind: property
+  - id: INV-JSON-003
+    statement: >
+      Rotation and archive pruning degrade non-fatally, pruning removes regular
+      files only, and closed handlers never reopen streams on subsequent emits.
+    check_kind: lifecycle
+public_contracts:
+  - method: __init__
+    forbids:
+      - creating files or directories before parameter and base_dir validation
+    guarantees:
+      - resolves and validates target path within base_dir when configured
+    enforces:
+      - INV-JSON-002
+    fail_mode: fail-fast ValueError before filesystem side effects
+  - method: emit
+    forbids:
+      - reopening a closed file stream
+      - emitting multi-line JSONL frames
+    guarantees:
+      - formats single-line JSON without crashing host callers
+    enforces:
+      - INV-JSON-001
+      - INV-JSON-003
+    fail_mode: fail-open via handleError without crashing caller
+  - method: rotate_now
+    forbids:
+      - crashing caller on rotation or archive pruning I/O errors
+      - deleting directories or symlinks during pruning
+    guarantees:
+      - rotates active log file and prunes matching regular archive files only
+    enforces:
+      - INV-JSON-003
+    fail_mode: non-fatal degradation preserving caller stability
+  - method: close
+    forbids:
+      - leaking open file descriptors
+    guarantees:
+      - flushes and closes stream idempotently and prevents post-close reopen
+    enforces:
+      - INV-JSON-003
+    fail_mode: idempotent cleanup

@@ -37,11 +37,13 @@ jobs:
       - name: Install dependencies
         run: uv sync ${{ matrix.sync-args }}
 
-      - name: Run ruff check and format check
+      - name: Run lint, type, and contract checks
         if: matrix.run-lint == 'true'
         run: |
-          uv run --no-sync ruff check src/ tests/
-          uv run --no-sync ruff format --check src/ tests/
+          uv run --no-sync ruff check src/ tests/ scripts/
+          uv run --no-sync ruff format --check src/ tests/ scripts/
+          uv run --no-sync mypy src
+          uv run --no-sync python scripts/check_contracts.py
 
       - name: Run pytest
         run: uv run --no-sync pytest

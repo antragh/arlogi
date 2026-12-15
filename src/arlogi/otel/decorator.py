@@ -261,7 +261,7 @@ def traced[**P, R](
         if inspect.isgeneratorfunction(fn):
             return _wrap_sync_gen(fn, span_name, attrs, module, get_tracer)
         if inspect.iscoroutinefunction(fn):
-            return _wrap_async(fn, span_name, attrs, module, get_tracer)
+            return _wrap_async(fn, span_name, attrs, module, get_tracer)  # type: ignore[arg-type]
         return _wrap_sync(fn, span_name, attrs, module, get_tracer)
 
     return decorate(func) if func is not None else decorate

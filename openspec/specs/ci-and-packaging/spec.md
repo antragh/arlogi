@@ -7,22 +7,22 @@ Defines CI quality gates, tag-verified package release and documentation deploym
 
 ### Requirement: Automated pull-request and branch CI quality gates
 
-The repository SHALL provide a CI workflow triggered on `push` to `master` and `pull_request` that enforces `ruff check`, `ruff format --check`, and both core-only (without `[otel]`) and full `[otel]` `pytest` suites using frozen lockfile resolution. CI and release test jobs SHALL install only the explicitly requested dependency group and extras, MUST NOT install the default `dev` group, and MUST NOT re-sync the environment when running tools.
+The repository SHALL provide CI and release-test workflows enforcing `ruff check src/ tests/ scripts/`, `ruff format --check src/ tests/ scripts/`, `mypy src`, and `python scripts/check_contracts.py` on the `[otel]` lint leg, alongside core-only (`no-otel`) and `[otel]` `pytest` suites using frozen lockfile resolution. Both legs MUST exclude the `dev` and `docs` groups, MUST keep `no-otel` free of `opentelemetry-sdk`, and MUST NOT re-sync environments when running tools.
 
 #### Scenario: Verifying core-only and OTEL test matrix on pull requests
 
-- **WHEN** a pull request or push to `master` runs the CI workflow
-- **THEN** lint, format check, `no-otel` core tests, and `[otel]` tests all execute without installing the `dev` group, `commitizen`, `radon`, or any `docs` group package
+- **WHEN** a pull request or push to `master` runs `.github/workflows/ci.yml` (or a release runs `.github/workflows/publish.yml`)
+- **THEN** the `Full Suite + Lint (otel)` leg runs `ruff check src/ tests/ scripts/`, `ruff format --check src/ tests/ scripts/`, `mypy src`, `python scripts/check_contracts.py`, and `[otel]` `pytest`, while `Core Only (no-otel)` runs `no-otel` `pytest`, and neither leg installs the `dev` group, `commitizen`, `radon`, or any `docs` group package
 
 #### Scenario: Core-only job environment excludes the OTEL SDK and dev tooling
 
 - **WHEN** `uv sync --dry-run --frozen --no-dev --group test` is resolved against the committed `uv.lock`
-- **THEN** the planned environment contains the project, `rich`, and `test` group packages only, with no `opentelemetry-sdk`, `mkdocs-material`, `commitizen`, or `radon`
+- **THEN** the planned environment contains the project, `rich`, and `test` group packages (including `mypy`, `hypothesis`, and `pyyaml`) only, with no `opentelemetry-sdk`, `mkdocs-material`, `commitizen`, or `radon`
 
 #### Scenario: Tool invocations do not re-install the default group
 
 - **WHEN** any CI, release-test, or docs-deploy step runs a tool through `uv run` after the install step
-- **THEN** the invocation does not perform a project sync and the environment produced by the install step is left unchanged
+- **THEN** the invocation passes `--no-sync`, does not perform a project sync, and leaves the installed environment unchanged
 
 ### Requirement: Tag-guarded release publication and least-privilege permissions
 

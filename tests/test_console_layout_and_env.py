@@ -472,6 +472,7 @@ class TestArlogiEnvironmentOverrides:
         LoggerFactory.apply_config(cfg)
         assert captured == [cfg, cfg]
 
+    @pytest.mark.invariant("INV-FACTORY-003")
     def test_get_default_level_honors_env_and_preserves_is_test_mode(self, monkeypatch):
         assert is_test_mode() is True
         assert get_default_level() == logging.DEBUG

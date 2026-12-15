@@ -12,6 +12,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from unittest.mock import patch
 
+import pytest
+
 from arlogi import (
     get_json_logger,
     get_logger,
@@ -167,6 +169,7 @@ class TestConcurrentLoggerCreation:
             for log_file in log_files:
                 assert os.path.exists(log_file), f"Log file not created: {log_file}"
 
+    @pytest.mark.invariant("INV-FACTORY-001")
     def test_concurrent_same_name_json_logger_reconfiguration_and_emission(self):
         from arlogi import cleanup_json_logger, rotate_json_logger
 
@@ -193,6 +196,7 @@ class TestConcurrentLoggerCreation:
             cleanup_json_logger("same_name_race")
             assert len(raw_logger.handlers) == 0
 
+    @pytest.mark.invariant("INV-FACTORY-001")
     def test_concurrent_dedicated_reconfiguration_has_no_last_resort_leak(self):
         import sys
 

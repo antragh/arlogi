@@ -43,14 +43,23 @@ uv sync
 ### Development Commands
 
 ```bash
+# Run unified offline verification (ruff, mypy, contracts, openspec)
+./check
+
 # Run tests
 uv run pytest
 
 # Run linter
-uv run ruff check src/ tests/
+uv run ruff check src/ tests/ scripts/
 
 # Check formatting
-uv run ruff format --check src/ tests/
+uv run ruff format --check src/ tests/ scripts/
+
+# Run static type checks
+uv run mypy src
+
+# Verify Class/Module Contracts v2
+uv run python scripts/check_contracts.py
 
 # Build documentation strictly
 uv run mkdocs build --strict
@@ -246,16 +255,16 @@ def test_test_mode_detection():
 
 ```bash
 # Check for issues
-uv run ruff check src/ tests/
+uv run ruff check src/ tests/ scripts/
 
 # Auto-fix issues
-uv run ruff check --fix src/ tests/
+uv run ruff check --fix src/ tests/ scripts/
 
 # Check formatting
-uv run ruff format --check src/ tests/
+uv run ruff format --check src/ tests/ scripts/
 
 # Format code
-uv run ruff format src/ tests/
+uv run ruff format src/ tests/ scripts/
 ```
 
 ### Ruff Configuration
@@ -345,11 +354,8 @@ Create `.git/hooks/pre-commit`:
 #!/bin/bash
 set -e
 
-echo "Running ruff check..."
-uv run ruff check src/ tests/
-
-echo "Running ruff format..."
-uv run ruff format --check src/ tests/
+echo "Running offline checks..."
+./check
 
 echo "Running tests..."
 uv run pytest
@@ -385,8 +391,11 @@ Releases are managed with Commitizen (`cz`) and published automatically to PyPI 
 1. **Run Full Quality Gates**
 
    ```bash
-   uv run ruff check src/ tests/
-   uv run ruff format --check src/ tests/
+   ./check
+   uv run ruff check src/ tests/ scripts/
+   uv run ruff format --check src/ tests/ scripts/
+   uv run mypy src
+   uv run python scripts/check_contracts.py
    uv run pytest
    uv run mkdocs build --strict
    ```
@@ -464,8 +473,11 @@ See [MIGRATION.md](docs/MIGRATION.md) for upgrade instructions.
 4. **Run Quality Checks**
 
    ```bash
-   uv run ruff check src/ tests/
-   uv run ruff format --check src/ tests/
+   ./check
+   uv run ruff check src/ tests/ scripts/
+   uv run ruff format --check src/ tests/ scripts/
+   uv run mypy src
+   uv run python scripts/check_contracts.py
    uv run pytest
    uv run mkdocs build --strict
    ```
@@ -733,8 +745,10 @@ jobs:
       - run: uv sync ${{ matrix.sync-args }}
       - if: matrix.run-lint == 'true'
         run: |
-          uv run --no-sync ruff check src/ tests/
-          uv run --no-sync ruff format --check src/ tests/
+          uv run --no-sync ruff check src/ tests/ scripts/
+          uv run --no-sync ruff format --check src/ tests/ scripts/
+          uv run --no-sync mypy src
+          uv run --no-sync python scripts/check_contracts.py
       - run: uv run --no-sync pytest
 ```
 
