@@ -1,0 +1,117 @@
+component: LoggerFactory
+symbol: arlogi.factory.LoggerFactory
+intent: >
+  Orchestrates root and dedicated logger lifecycle, atomic handler swaps,
+  environment/explicit configuration precedence, and test-mode detection
+  without leaking file descriptors or pulling OpenTelemetry SDK dependencies.
+adr: []
+boundaries:
+  forbidden_imports:
+    - opentelemetry
+    - opentelemetry.sdk
+    - arlogi.otel
+lifecycle:
+  states:
+    - uninitialized
+    - configured
+    - dedicated_active
+    - cleaned_up
+  forbidden_transitions:
+    - detach active handlers before replacement handlers are constructed
+    - trust environment variables for test-mode detection
+concurrency:
+  model: >
+    Protected by _init_lock for global setup/apply_config and _dedicated_lock
+    for dedicated JSON/syslog logger creation and cleanup.
+  cleanup: >
+    Old handlers are closed after atomic replacement; dedicated logger cleanup
+    detaches and closes handlers idempotently with zero FD/socket leaks.
+invariants:
+  - id: INV-FACTORY-001
+    statement: >
+      Initialization, reconfiguration, and dedicated logger lifecycle are
+      thread-safe with a zero-handler-window atomic swap and no FD/socket leaks.
+    check_kind: lifecycle
+  - id: INV-FACTORY-002
+    statement: >
+      Handler reconfiguration uses create-before-detach rollback so active
+      handlers remain intact when replacement construction fails.
+    check_kind: lifecycle
+  - id: INV-FACTORY-003
+    statement: >
+      is_test_mode() inspects sys.modules only (never env vars), configuration
+      follows explicit > ARLOGI_* > default precedence, and TraceLogger never
+      mutates caller-supplied extra dicts.
+    check_kind: property
+public_contracts:
+  - method: setup
+    forbids:
+      - partial handler detachment on construction failure
+    guarantees:
+      - atomic root handler replacement under _init_lock
+      - honors explicit > ARLOGI_* > default precedence
+    enforces:
+      - INV-FACTORY-001
+      - INV-FACTORY-002
+      - INV-FACTORY-003
+    fail_mode: fail-fast on invalid configuration, rollback active handlers
+  - method: apply_config
+    forbids:
+      - zero-handler window during reconfiguration
+    guarantees:
+      - builds new handlers before detaching and closing previous handlers
+    enforces:
+      - INV-FACTORY-001
+      - INV-FACTORY-002
+    fail_mode: fail-fast with rollback preserving previous handlers
+  - method: get_logger
+    forbids:
+      - mutating caller-supplied extra dicts
+    guarantees:
+      - returns TraceLogger-compatible logger with thread-safe initialization
+    enforces:
+      - INV-FACTORY-001
+      - INV-FACTORY-003
+    fail_mode: fail-open to safe default logger configuration
+  - method: get_json_logger
+    forbids:
+      - leaking file descriptors on repeated reconfiguration
+    guarantees:
+      - creates and swaps dedicated JSONFileHandler atomically under _dedicated_lock
+    enforces:
+      - INV-FACTORY-001
+      - INV-FACTORY-002
+    fail_mode: fail-fast on invalid path/rotation parameters with rollback
+  - method: get_syslog_logger
+    forbids:
+      - leaking sockets on repeated reconfiguration
+    guarantees:
+      - creates and swaps dedicated ArlogiSyslogHandler atomically under _dedicated_lock
+    enforces:
+      - INV-FACTORY-001
+      - INV-FACTORY-002
+    fail_mode: fail-fast on invalid custom syslog address with rollback
+  - method: cleanup_json_logger
+    forbids:
+      - raising on uncreated or already-cleaned dedicated loggers
+    guarantees:
+      - detaches and closes dedicated JSON handlers idempotently
+    enforces:
+      - INV-FACTORY-001
+    fail_mode: idempotent no-op when absent
+  - method: cleanup_syslog_logger
+    forbids:
+      - raising on uncreated or already-cleaned dedicated loggers
+    guarantees:
+      - detaches and closes dedicated syslog handlers idempotently
+    enforces:
+      - INV-FACTORY-001
+    fail_mode: idempotent no-op when absent
+  - method: is_test_mode
+    forbids:
+      - reading PYTEST_CURRENT_TEST or other environment variables
+    guarantees:
+      - inspects loaded pytest and unittest modules in sys.modules only
+    enforces:
+      - INV-FACTORY-003
+    fail_mode: deterministic boolean return

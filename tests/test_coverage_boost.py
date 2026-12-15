@@ -195,6 +195,7 @@ class TestSyslogLoggerAndCleanupCoverage:
         assert handler is not None
         handler.close()
 
+    @pytest.mark.invariant("INV-SYSLOG-001")
     def test_arlogi_syslog_handler_custom_unix_socket_fails_fast(self):
         with pytest.raises(OSError):
             ArlogiSyslogHandler(address="/nonexistent_socket_path_12345")
@@ -227,6 +228,7 @@ class TestSyslogLoggerAndCleanupCoverage:
         finally:
             handler.close()
 
+    @pytest.mark.invariant("INV-SYSLOG-001")
     def test_arlogi_syslog_handler_custom_tuple_silent_socket_none_raises(self):
         def _silent_none_init(
             self, address="/dev/log", facility=logging.handlers.SysLogHandler.LOG_USER, socktype=None

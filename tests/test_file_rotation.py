@@ -3,6 +3,8 @@ import logging
 import os
 from datetime import datetime
 
+import pytest
+
 from arlogi import cleanup_json_logger, get_json_logger, rotate_json_logger
 from arlogi.handlers import JSONFileHandler
 
@@ -178,6 +180,7 @@ def test_base_dir_containment_rejects_traversal_and_directory_equal(tmp_path):
         JSONFileHandler(str(tmp_path), base_dir=tmp_path)
 
 
+@pytest.mark.invariant("INV-JSON-003")
 def test_rotate_now_non_fatal_when_reopen_fails(tmp_path):
     from unittest.mock import patch
 

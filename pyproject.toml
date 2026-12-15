@@ -36,6 +36,9 @@ test = [
     "pytest-cov>=7.0.0",
     "ruff>=0.14.10",
     "psutil>=7.2.1",
+    "mypy>=1.15.0",
+    "hypothesis>=6.120.0",
+    "pyyaml>=6.0.2",
 ]
 docs = [
     "mkdocs-material>=9.7.1",
@@ -63,6 +66,21 @@ changelog_file = "CHANGELOG.md"
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "--cov=src/arlogi --cov-report=term-missing --cov-report=json"
+markers = [
+    "invariant(id): marks tests enforcing a contract INV-* invariant",
+    "spec(id): marks tests linked to an OpenSpec requirement",
+]
+
+[tool.mypy]
+python_version = "3.13"
+warn_redundant_casts = true
+warn_unused_configs = true
+check_untyped_defs = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["google.protobuf.*"]
+ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["src/arlogi"]

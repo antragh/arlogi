@@ -383,6 +383,7 @@ def test_traced_sync_gen_is_noop_without_sdk():
     assert list(counter()) == [1, 2]
 
 
+@pytest.mark.invariant("INV-OTEL-003")
 def test_decorator_module_never_imports_otel_sdk():
     """cpaiops-class consumers import arlogi.otel.decorator directly with only
     opentelemetry-api installed. Importing it must not pull the SDK."""
@@ -395,6 +396,7 @@ def test_decorator_module_never_imports_otel_sdk():
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
+@pytest.mark.invariant("INV-OTEL-004")
 def test_traced_survives_shutdown_and_restart(tmp_path, reset_otel_globals):
     from arlogi.otel import setup_tracing, shutdown_tracing
 
@@ -704,6 +706,7 @@ def test_tracer_cache_acquires_tracer_from_read_provider(reset_otel_globals):
     p_b.shutdown()
 
 
+@pytest.mark.invariant("INV-OTEL-004")
 def test_proxy_tracer_provider_not_cached_across_setup_and_shutdown(reset_otel_globals):
     from opentelemetry.util._once import Once
 

@@ -104,6 +104,7 @@ def test_clear_global_meter_provider_tolerates_missing_proxy_lock(tmp_path, rese
     assert sum("could not release the global MeterProvider" in r.message for r in caplog.records) == 1
 
 
+@pytest.mark.invariant("INV-OTEL-004")
 def test_shutdown_metrics_clears_state_when_reader_shutdown_raises(tmp_path, reset_otel_globals, caplog, monkeypatch):
     first = setup_metrics("svc", file_dir=tmp_path / "run1", file_prefix="m1")
     reader = first._metric_readers[0]
@@ -181,3 +182,25 @@ def test_preexisting_module_level_meter_creates_gap_instrument_that_upgrades(tmp
         for m in sm["metrics"]
     ]
     assert "gap_hits" in names
+
+
+@pytest.mark.invariant("INV-OTEL-001")
+def test_setup_metrics_preserves_external_global_provider(tmp_path, reset_otel_globals, caplog):
+    from opentelemetry.sdk.metrics import MeterProvider
+
+    external = MeterProvider()
+    metrics.set_meter_provider(external)
+    try:
+        with caplog.at_level(logging.WARNING):
+            returned = setup_metrics("svc", file_dir=tmp_path)
+        assert returned is external
+        assert metrics.get_meter_provider() is external
+        assert any(
+            "An external global MeterProvider is already registered; not replacing it" in rec.message
+            for rec in caplog.records
+        )
+        # shutdown_metrics() must not touch the foreign provider
+        shutdown_metrics()
+        assert metrics.get_meter_provider() is external
+    finally:
+        external.shutdown()

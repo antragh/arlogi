@@ -258,7 +258,7 @@ class ColoredConsoleHandler(RichHandler):
         level_name = record.levelname.lower()
         style = self.level_styles.get(level_name, "default")
 
-        message_text.style = style
+        message_text.style = style  # type: ignore[attr-defined]
         return message_text
 
 
@@ -813,7 +813,7 @@ class ArlogiSyslogHandler(logging.handlers.SysLogHandler):
         formatter: logging.Formatter,
     ) -> None:
         """Initialize SysLogHandler and reject silent socket connection failures."""
-        super().__init__(address=address, facility=facility, socktype=socktype)
+        super().__init__(address=address, facility=facility, socktype=socktype)  # type: ignore[arg-type]
         if not self._has_live_socket():
             self._close_socket_locked()
             raise OSError(f"Failed to connect to syslog address: {address!r}")

@@ -4,6 +4,20 @@ import logging
 
 import pytest
 
+try:
+    from hypothesis import settings as _hypothesis_settings
+
+    _hypothesis_settings.register_profile(
+        "arlogi",
+        max_examples=50,
+        deadline=None,
+        derandomize=True,
+        database=None,
+    )
+    _hypothesis_settings.load_profile("arlogi")
+except ImportError:
+    pass
+
 
 @pytest.fixture
 def reset_otel_globals():

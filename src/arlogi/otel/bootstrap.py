@@ -3,9 +3,11 @@
 import functools
 import inspect
 import logging
+import re
 import socket
 import threading
 import types
+import unicodedata
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -24,6 +26,33 @@ logger = logging.getLogger(__name__)
 _lock = threading.Lock()
 _tracer_provider: TracerProvider | None = None
 _meter_provider: MeterProvider | None = None
+_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*$")
+
+
+def _sanitize_endpoint_for_error(endpoint: Any) -> str:
+    """Redact userinfo up to last '@' first, then truncate at query/fragment/control delimiters."""
+    if not isinstance(endpoint, str):
+        return f"<{type(endpoint).__name__}>"
+
+    redacted = endpoint
+    if "://" in endpoint:
+        scheme, rest = endpoint.split("://", 1)
+        if _SCHEME_RE.fullmatch(scheme):
+            if "@" in rest:
+                redacted = f"{scheme}://<redacted>@{rest.rsplit('@', 1)[1]}"
+        elif "@" in endpoint:
+            redacted = f"<redacted>@{endpoint.rsplit('@', 1)[1]}"
+    elif "@" in endpoint:
+        redacted = f"<redacted>@{endpoint.rsplit('@', 1)[1]}"
+
+    for idx, ch in enumerate(redacted):
+        if ch in "?#;" or ch.isspace() or unicodedata.category(ch) == "Cc":
+            return redacted[:idx]
+    return redacted
+
+
+def _invalid_endpoint_error(endpoint: Any) -> ValueError:
+    return ValueError(f"Invalid OTLP endpoint: {_sanitize_endpoint_for_error(endpoint)!r}")
 
 
 def _validate_netloc_port(parsed: Any, endpoint: str) -> None:
@@ -31,15 +60,15 @@ def _validate_netloc_port(parsed: Any, endpoint: str) -> None:
     hostport = parsed.netloc.rsplit("@", 1)[-1]
     if hostport.startswith("["):
         if "]:" in hostport and not hostport.rsplit("]:", 1)[1]:
-            raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
+            raise _invalid_endpoint_error(endpoint)
     elif ":" in hostport and not hostport.rsplit(":", 1)[1]:
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
+        raise _invalid_endpoint_error(endpoint)
     try:
         port = parsed.port
-    except ValueError as exc:
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}") from exc
+    except ValueError:
+        raise _invalid_endpoint_error(endpoint) from None
     if port is not None and port < 1:
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
+        raise _invalid_endpoint_error(endpoint)
 
 
 def _validate_otlp_endpoint(endpoint: str) -> str:
@@ -57,15 +86,18 @@ def _validate_otlp_endpoint(endpoint: str) -> str:
             contains empty ``//`` path segments, or includes invalid ports or delimiters
     """
     if not isinstance(endpoint, str) or not endpoint:
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
-    if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 or ch in "?#;" for ch in endpoint):
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
+        raise _invalid_endpoint_error(endpoint)
+    if any(ch.isspace() or unicodedata.category(ch) == "Cc" or ch in "?#;" for ch in endpoint):
+        raise _invalid_endpoint_error(endpoint)
 
-    parsed = urlparse(endpoint)
+    try:
+        parsed = urlparse(endpoint)
+    except ValueError:
+        raise _invalid_endpoint_error(endpoint) from None
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
+        raise _invalid_endpoint_error(endpoint)
     if parsed.params or parsed.query or parsed.fragment or "//" in parsed.path:
-        raise ValueError(f"Invalid OTLP endpoint: {endpoint!r}")
+        raise _invalid_endpoint_error(endpoint)
     _validate_netloc_port(parsed, endpoint)
     return endpoint.rstrip("/")
 

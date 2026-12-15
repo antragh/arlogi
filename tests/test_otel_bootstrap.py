@@ -114,6 +114,7 @@ def test_install_log_correlation_stamps_active_span_ids(tmp_path, reset_otel_glo
     assert not hasattr(outside, "trace_id")
 
 
+@pytest.mark.invariant("INV-OTEL-004")
 def test_install_log_correlation_is_idempotent(reset_otel_globals):
     before = logging.getLogRecordFactory()
     install_log_correlation()
@@ -192,6 +193,7 @@ def test_install_log_correlation_is_idempotent(reset_otel_globals):
         "http://collector:4318/otlp//v1",
     ],
 )
+@pytest.mark.invariant("INV-OTEL-002")
 def test_setup_tracing_and_metrics_reject_bad_endpoints_without_leaking_threads(
     tmp_path, reset_otel_globals, bad_endpoint
 ):
@@ -220,6 +222,7 @@ def test_setup_tracing_and_metrics_treat_empty_string_otlp_endpoint_as_disabled(
     shutdown_metrics()
 
 
+@pytest.mark.invariant("INV-OTEL-001")
 def test_setup_tracing_preserves_external_global_provider(tmp_path, reset_otel_globals):
     from opentelemetry.sdk.trace import TracerProvider
 
@@ -232,6 +235,7 @@ def test_setup_tracing_preserves_external_global_provider(tmp_path, reset_otel_g
     assert trace.get_tracer_provider() is ext
 
 
+@pytest.mark.invariant("INV-OTEL-004")
 def test_shutdown_tracing_clears_state_when_processor_shutdown_raises(tmp_path, reset_otel_globals, monkeypatch):
     from arlogi.otel import traced
 

@@ -6,6 +6,8 @@ exclude_docs: |
   .Notes/*
   _Notes_/*
   _audit_/*
+  adr/*
+  development/*
   scripts/*
   superpowers/*
   NotebookLM/*

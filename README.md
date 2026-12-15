@@ -306,17 +306,25 @@ from arlogi.otel.decorator import set_trace_modules, traced
 
 ## Development
 
+Run the unified offline verification script:
+
+```bash
+./check
+```
+
 Run tests with pytest:
 
 ```bash
 uv run pytest
 ```
 
-Check linting and code formatting:
+Check linting, formatting, static types, and contracts:
 
 ```bash
-uv run ruff check src/ tests/
-uv run ruff format --check src/ tests/
+uv run ruff check src/ tests/ scripts/
+uv run ruff format --check src/ tests/ scripts/
+uv run mypy src
+uv run python scripts/check_contracts.py
 ```
 
 Build local documentation with strict link checking:
