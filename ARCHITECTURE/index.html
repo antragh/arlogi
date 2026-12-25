@@ -2470,7 +2470,8 @@
         -_initialize_trace_level() None
         -_configure_root_logger(config) None
         -_clear_and_add_handlers(config) None
-        -_configure_module_levels(config) None
+        -_resolve_module_levels(config) dict
+        -_apply_resolved_module_levels(levels) None
     }
 
     class TraceLogger {
@@ -2715,13 +2716,14 @@
     A[setup_logging / LoggerFactory.setup] --&gt; B[LoggingConfig.from_kwargs]
     B --&gt; C["LoggerFactory.apply_config (internal _apply_configuration)"]
     C --&gt; D[_initialize_trace_level]
+    C --&gt; K[_resolve_module_levels - fails fast before swap]
     C --&gt; E[_configure_root_logger]
     C --&gt; F[is_test_mode?]
     F --&gt;|No| G[_clear_and_add_handlers]
     F --&gt;|Yes| H[Skip - use pytest handlers]
     G --&gt; I[HandlerFactory.create_handlers]
     I --&gt; J[Add handlers to root]
-    C --&gt; K[_configure_module_levels]</code></pre>
+    C --&gt; L[_apply_resolved_module_levels]</code></pre>
 <h3 id="logging-call-flow">Logging Call Flow</h3>
 <pre class="mermaid"><code>graph TD
     A[logger.info] --&gt; B[_process_params]

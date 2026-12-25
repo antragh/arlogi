@@ -2940,6 +2940,7 @@ This pattern is highly recommended for production applications, especially when 
 </span><span id="__span-24-26"><a id="__codelineno-24-26" name="__codelineno-24-26" href="#__codelineno-24-26"></a><span class="n">shutdown_tracing</span><span class="p">()</span>
 </span><span id="__span-24-27"><a id="__codelineno-24-27" name="__codelineno-24-27" href="#__codelineno-24-27"></a><span class="n">shutdown_metrics</span><span class="p">()</span>
 </span></code></pre></div>
+<p><strong>Shared telemetry directories.</strong> Exporters in the same process that share a <code>file_dir</code> (even with the same <code>file_prefix</code>) never prune each other's active files. Separate OS processes writing into the same <code>file_dir</code> MUST use distinct <code>file_prefix</code> values (for example <code>traces-worker-{pid}</code>), because retention pruning has no cross-process view of other processes' active files.</p>
 <hr />
 <h2 id="common-patterns">Common Patterns</h2>
 <h3 id="application-startup">Application Startup</h3>

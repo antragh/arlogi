@@ -3374,8 +3374,12 @@
 <td>Configure handlers</td>
 </tr>
 <tr>
-<td><code>_configure_module_levels(config)</code></td>
-<td>Set module levels</td>
+<td><code>_resolve_module_levels(config)</code></td>
+<td>Pre-resolve module levels before swap</td>
+</tr>
+<tr>
+<td><code>_apply_resolved_module_levels(levels)</code></td>
+<td>Apply pre-resolved module levels</td>
 </tr>
 </tbody>
 </table>
@@ -3468,6 +3472,7 @@
 <li><code>RotatingJsonlSpanExporter</code> / <code>RotatingJsonlMetricExporter</code></li>
 </ul>
 <p>Bare <code>import arlogi.otel</code> and <code>import arlogi.otel.decorator</code> never eagerly import <code>opentelemetry.sdk</code>.</p>
+<p><strong>Shared telemetry directories.</strong> Writers in the same process that share a <code>file_dir</code> (even with the same <code>file_prefix</code>) are protected from each other: retention pruning excludes every registered active file, so co-located exporters never delete each other's live files. Separate OS processes have no cross-process visibility of active files and MUST use distinct <code>file_prefix</code> values (for example including the worker or process id) when writing into the same <code>file_dir</code>, so each process's pruning only ever matches its own files.</p>
 <hr />
 <h2 id="type-hints">Type Hints</h2>
 <h3 id="loggerprotocol_1">LoggerProtocol</h3>
