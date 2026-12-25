@@ -2003,7 +2003,7 @@
 <li>Description: Applies a LoggingConfig to the root logger under lock (Primary configuration method)</li>
 <li>Location: <code>src/arlogi/factory.py:221</code></li>
 <li>
-<p>Dependencies: <code>_initialize_trace_level</code>, <code>_configure_root_logger</code>, <code>_clear_and_add_handlers</code>, <code>_configure_module_levels</code></p>
+<p>Dependencies: <code>_initialize_trace_level</code>, <code>_configure_root_logger</code>, <code>_clear_and_add_handlers</code>, <code>_resolve_module_levels</code>, <code>_apply_resolved_module_levels</code></p>
 </li>
 <li>
 <p><code>LoggerFactory._initialize_trace_level() -&gt; None</code></p>
@@ -2030,12 +2030,20 @@
 <p>Dependencies: <code>HandlerFactory.create_handlers</code></p>
 </li>
 <li>
-<p><code>LoggerFactory._configure_module_levels(config: LoggingConfig) -&gt; None</code></p>
+<p><code>LoggerFactory._resolve_module_levels(config: LoggingConfig) -&gt; dict[str, int]</code></p>
 </li>
-<li>Description: Applies module-specific log level overrides</li>
-<li>Location: <code>src/arlogi/factory.py:272</code></li>
+<li>Description: Resolves every <code>module_levels</code> entry to an integer before the atomic handler swap, so invalid levels fail without destroying handlers</li>
+<li>Location: <code>src/arlogi/factory.py:377</code></li>
 <li>
 <p>Dependencies: <code>config.module_levels</code>, <code>config.resolve_module_level</code></p>
+</li>
+<li>
+<p><code>LoggerFactory._apply_resolved_module_levels(resolved_levels: dict[str, int]) -&gt; None</code></p>
+</li>
+<li>Description: Applies the pre-resolved module-specific integer log levels</li>
+<li>Location: <code>src/arlogi/factory.py:394</code></li>
+<li>
+<p>Dependencies: <code>logging.getLogger</code></p>
 </li>
 <li>
 <p><code>LoggerFactory.is_test_mode() -&gt; bool</code></p>
@@ -2263,7 +2271,7 @@
 </li>
 <li>Description: Factory class for creating and configuring logger instances with global state management</li>
 <li>Location: <code>src/arlogi/factory.py:169</code></li>
-<li>Methods: <code>setup</code>, <code>apply_config</code>, <code>_initialize_trace_level</code>, <code>_configure_root_logger</code>, <code>_clear_and_add_handlers</code>, <code>_configure_module_levels</code>, <code>is_test_mode</code>, <code>get_logger</code>, <code>get_json_logger</code>, <code>get_syslog_logger</code>, <code>get_global_logger</code></li>
+<li>Methods: <code>setup</code>, <code>apply_config</code>, <code>_initialize_trace_level</code>, <code>_configure_root_logger</code>, <code>_clear_and_add_handlers</code>, <code>_resolve_module_levels</code>, <code>_apply_resolved_module_levels</code>, <code>is_test_mode</code>, <code>get_logger</code>, <code>get_json_logger</code>, <code>get_syslog_logger</code>, <code>get_global_logger</code></li>
 <li>Dependencies: <code>logging</code> module, <code>HandlerFactory</code>, various handler classes</li>
 </ul>
 <h4 id="handler_factorypy_1">handler_factory.py</h4>

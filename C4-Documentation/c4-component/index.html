@@ -1843,25 +1843,24 @@
 <h3 id="documentation-system">Documentation System</h3>
 <ul>
 <li><strong>Name</strong>: Documentation System</li>
-<li><strong>Description</strong>: Automated documentation generation, build, and deployment system for the arlogi logging library</li>
+<li><strong>Description</strong>: MkDocs documentation authoring, strict build, and automated deployment system for the arlogi logging library</li>
 <li><strong>Documentation</strong>: <a href="../c4-component-documentation/">c4-component-documentation.md</a></li>
 <li><strong>Type</strong>: Documentation Infrastructure</li>
-<li><strong>Technology</strong>: MkDocs, Material Theme, MkDocstrings, Markdown, Python, Bash</li>
+<li><strong>Technology</strong>: MkDocs, Material Theme, MkDocstrings, Markdown, GitHub Actions</li>
 </ul>
 <p><strong>Key Responsibilities</strong>:</p>
 <ul>
-<li>Automatic API documentation generation from source code</li>
-<li>Static site building and serving</li>
-<li>Documentation deployment to web servers</li>
-<li>Developer tools for reference page generation</li>
+<li>Reference pages under <code>docs/reference/arlogi/</code> that render API docs from docstrings via mkdocstrings <code>:::</code> directives</li>
+<li>Static site building with <code>mkdocs build --strict</code> and local serving</li>
+<li>Documentation deployment to GitHub Pages via <code>.github/workflows/deploy-docs.yml</code></li>
 <li>User and developer guide maintenance</li>
 </ul>
 <p><strong>Key Features</strong>:</p>
 <ul>
-<li>Auto-generated API reference from Python docstrings</li>
+<li>API reference rendered from Python docstrings by the mkdocstrings plugin</li>
 <li>Modern web interface with search functionality</li>
 <li>Mermaid diagram rendering</li>
-<li>Automated deployment via SSH/rsync</li>
+<li>Automated deployment via <code>.github/workflows/deploy-docs.yml</code> to GitHub Pages</li>
 </ul>
 <hr />
 <h2 id="component-relationships">Component Relationships</h2>
@@ -1883,7 +1882,7 @@
     System_Ext(rich, "Rich Library", "Terminal formatting")
     System_Ext(pytest, "pytest Framework", "Testing framework")
     System_Ext(mkdocs, "MkDocs", "Static site generator")
-    System_Ext(web_server, "Web Server", "nginx documentation hosting")
+    System_Ext(gh_pages, "GitHub Pages", "Static documentation hosting")
 
     Rel(developer, core_lib, "Uses", "import &amp; logging")
     Rel(contributor, core_lib, "Develops", "contributes code")
@@ -1896,7 +1895,7 @@
     Rel(core_lib, rich, "Uses", "colored output")
     Rel(test_suite, pytest, "Uses", "test framework")
     Rel(doc_system, mkdocs, "Uses", "build system")
-    Rel(doc_system, web_server, "Deploys to", "SSH/rsync")
+    Rel(doc_system, gh_pages, "Deployed via", "deploy-docs.yml")
 
     UpdateRelStyle(test_suite, core_lib, $offsetX="-3", $offsetY="0")
     UpdateRelStyle(doc_system, core_lib, $offsetX="3", $offsetY="0")</code></pre>
@@ -1973,8 +1972,8 @@
 <h3 id="documentation-system-interactions">Documentation System Interactions</h3>
 <p><strong>With Core Logging Library</strong>:</p>
 <ul>
-<li>Extracts API documentation from Python source code</li>
-<li>Generates reference pages for all modules</li>
+<li>Reference pages embed mkdocstrings <code>:::</code> directives that render API docs from <code>src/arlogi/</code> modules</li>
+<li>MkDocs builds the reference section from these hand-authored pages</li>
 <li>Creates navigation structure based on module organization</li>
 <li>Documents configuration classes and their parameters</li>
 <li>Provides usage examples from test suite</li>
@@ -1983,8 +1982,8 @@
 <ul>
 <li>Uses MkDocs for static site generation</li>
 <li>Uses Material theme for web interface</li>
-<li>Uses MkDocstrings for automatic API documentation</li>
-<li>Deploys to nginx web server via SSH/rsync</li>
+<li>Uses MkDocstrings to expand <code>:::</code> directives during the build</li>
+<li>Deploys to GitHub Pages via <code>.github/workflows/deploy-docs.yml</code> (<code>mkdocs build --strict</code> + <code>peaceiris/actions-gh-pages</code>)</li>
 <li>Serves documentation to application developers</li>
 </ul>
 <h2 id="data-flow">Data Flow</h2>
@@ -1996,10 +1995,10 @@
     end
 
     subgraph "Build Process"
-        Extract["MkDocstrings extracts API docs"]
-        Generate["gen_ref_pages.py generates reference"]
-        Build["MkDocs builds site"]
-        Deploy["build_pub.sh deploys"]
+        Author["Author reference page with ::: directive"]
+        Extract["mkdocstrings expands directives"]
+        Build["MkDocs builds site strictly"]
+        Deploy["deploy-docs.yml publishes"]
     end
 
     subgraph "Quality Assurance"
@@ -2015,11 +2014,11 @@
 
     Dev --&gt; Docstrings
     Dev --&gt; Tests
-    Docstrings --&gt; Extract
+    Docstrings --&gt; Author
+    Author --&gt; Extract
     Tests --&gt; RunTests
 
-    Extract --&gt; Generate
-    Generate --&gt; Build
+    Extract --&gt; Build
     Build --&gt; Deploy
     Deploy --&gt; Site
 
@@ -2104,14 +2103,13 @@
 <h3 id="supporting-technologies">Supporting Technologies</h3>
 <ul>
 <li><strong>pytest-cov</strong>: Coverage reporting</li>
-<li><strong>MkDocstrings</strong>: API documentation extraction</li>
+<li><strong>MkDocstrings</strong>: API documentation rendering via <code>:::</code> directives in reference pages</li>
 <li><strong>Material Theme</strong>: Documentation web interface</li>
-<li><strong>SSH/rsync</strong>: Documentation deployment</li>
+<li><strong>GitHub Actions</strong>: <code>deploy-docs.yml</code> documentation deployment to GitHub Pages</li>
 </ul>
 <h3 id="development-tools">Development Tools</h3>
 <ul>
 <li><strong>Python Standard Library</strong>: logging, json, dataclasses, typing, etc.</li>
-<li><strong>Bash</strong>: Deployment automation scripts</li>
 <li><strong>Markdown</strong>: Documentation authoring</li>
 <li><strong>Mermaid</strong>: Architecture diagrams</li>
 </ul>

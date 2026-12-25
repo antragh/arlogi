@@ -2460,7 +2460,7 @@
     ContainerDb(log_files, "JSON Log Files", "JSONL format", "Structured log output files")
 
     System_Ext(pypi, "PyPI Package Repository", "Python package index")
-    System_Ext(web_server, "nginx Web Server", "Static web hosting")
+    System_Ext(gh_pages, "GitHub Pages", "Static documentation hosting")
     System_Ext(rich, "Rich Library", "Terminal formatting")
     System_Ext(syslog, "Syslog Daemon", "System logging service")
 
@@ -2475,11 +2475,11 @@
     Rel(test_suite, python_package, "Tests", "import &amp; validate")
     Rel(docs_site, python_package, "Documents", "Source code analysis")
 
-    Rel(python_package, pypi, "Published to", "uv publish/hatchling")
-    Rel(docs_site, web_server, "Deployed to", "SSH/rsync")
+    Rel(python_package, pypi, "Published via", "publish.yml + gh-action-pypi-publish")
+    Rel(docs_site, gh_pages, "Deployed via", "deploy-docs.yml")
 
     UpdateRelStyle(python_package, pypi, $offsetX="3", $offsetY="2")
-    UpdateRelStyle(docs_site, web_server, $offsetX="-3", $offsetY="2")</code></pre>
+    UpdateRelStyle(docs_site, gh_pages, $offsetX="-3", $offsetY="2")</code></pre>
 <h2 id="containers">Containers</h2>
 <h3 id="1-python-package-container">1. Python Package Container</h3>
 <h4 id="container-information">Container Information</h4>
@@ -2597,16 +2597,18 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Build package</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>uv<span class="w"> </span>build
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Publish to PyPI</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>uv<span class="w"> </span>publish
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="c1"># Install from PyPI</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>uv<span class="w"> </span>add<span class="w"> </span>arlogi
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># or</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>pip<span class="w"> </span>install<span class="w"> </span>arlogi
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="c1"># Install from local source</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># Publication is tag-triggered: pushing a vX.Y.Z tag runs</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="c1"># .github/workflows/publish.yml, which uploads to PyPI via</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="c1"># pypa/gh-action-pypi-publish using the PYPI_API_TOKEN repository secret</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>git<span class="w"> </span>push<span class="w"> </span>origin<span class="w"> </span>master<span class="w"> </span>--tags
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="c1"># Install from PyPI</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>uv<span class="w"> </span>add<span class="w"> </span>arlogi
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="c1"># or</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>pip<span class="w"> </span>install<span class="w"> </span>arlogi
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="c1"># Install from local source</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
 </span></code></pre></div>
 <p><strong>Scaling</strong>:</p>
 <ul>
@@ -2862,14 +2864,14 @@
 </ul>
 <p><strong>Build Commands</strong>:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="c1"># Build site strictly</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>mkdocs<span class="w"> </span>build
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="c1"># Serve locally (development)</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>mkdocs<span class="w"> </span>serve
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># Deploy to production</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>docs/scripts/build_pub.sh
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="c1"># Serve locally (development)</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>mkdocs<span class="w"> </span>serve
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="c1"># Deploy to GitHub Pages: handled by .github/workflows/deploy-docs.yml,</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="c1"># which builds with mkdocs build --strict and publishes site/ via</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="c1"># peaceiris/actions-gh-pages on pushes to master and v* tags</span>
 </span></code></pre></div>
 <p><strong>Scaling</strong>:</p>
 <ul>
@@ -2893,30 +2895,24 @@
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>├── CONFIGURATION_GUIDE.md    # Configuration options
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>├── ARCHITECTURE.md           # Architecture overview
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>├── extra.css                 # Custom styling
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>├── reference/                # Auto-generated API docs
-</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>│   └── arlogi/
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>├── reference/                # API reference pages (hand-authored,
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a>│   └── arlogi/               # mkdocstrings-driven via ::: directives
 </span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>│       ├── config.md
 </span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a>│       ├── factory.md
 </span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a>│       ├── handlers.md
 </span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>│       └── ...
-</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>├── scripts/                  # Documentation tools
-</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>│   ├── gen_ref_pages.py     # API reference generator
-</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>│   └── build_pub.sh         # Deployment script
-</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>└── C4-Documentation/         # C4 architecture docs
-</span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a>    ├── c4-context.md
-</span><span id="__span-7-20"><a id="__codelineno-7-20" name="__codelineno-7-20" href="#__codelineno-7-20"></a>    ├── c4-container.md
-</span><span id="__span-7-21"><a id="__codelineno-7-21" name="__codelineno-7-21" href="#__codelineno-7-21"></a>    └── ...
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>└── C4-Documentation/         # C4 architecture docs
+</span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>    ├── c4-context.md
+</span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>    ├── c4-container.md
+</span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>    └── ...
 </span></code></pre></div>
 <p><strong>Technology Stack</strong>:</p>
 <ul>
 <li><strong>MkDocs</strong>: Core static site generator</li>
 <li><strong>Material for MkDocs</strong>: Theme with search and navigation</li>
-<li><strong>MkDocstrings</strong>: API documentation from Python code</li>
+<li><strong>MkDocstrings</strong>: API documentation rendered into hand-authored reference pages</li>
 <li><strong>PyMdown Extensions</strong>: Markdown enhancements (syntax highlighting, Mermaid)</li>
-<li><strong>Python 3.10+</strong>: Script execution for doc generation</li>
-<li><strong>Bash</strong>: Deployment automation</li>
-<li><strong>OpenSSH/rsync</strong>: Secure file transfer</li>
-<li><strong>nginx</strong>: Production web server</li>
+<li><strong>GitHub Actions</strong>: <code>.github/workflows/deploy-docs.yml</code> builds with <code>mkdocs build --strict</code> and publishes <code>site/</code> to GitHub Pages</li>
 </ul>
 <hr />
 <h2 id="inter-container-communication">Inter-Container Communication</h2>
@@ -2931,15 +2927,13 @@
 <li>Coverage data is collected and reported</li>
 </ol>
 <h3 id="python-package-documentation-site">Python Package → Documentation Site</h3>
-<p><strong>Protocol</strong>: Source code analysis and docstring extraction
-<strong>Description</strong>: Documentation generator reads Python source to create API reference
+<p><strong>Protocol</strong>: Static site build with mkdocstrings directive expansion
+<strong>Description</strong>: Reference pages reference Python modules and MkDocs builds the API reference
 <strong>Data Flow</strong>:</p>
 <ol>
-<li>gen_ref_pages.py scans <code>src/arlogi/</code> directory</li>
-<li>Extracts classes, functions, and docstrings using regex</li>
-<li>Creates markdown files with MkDocstrings directives</li>
-<li>MkDocs builds static HTML from markdown</li>
-<li>Site is deployed to nginx web server</li>
+<li>Hand-authored pages under <code>docs/reference/arlogi/</code> embed <code>:::</code> mkdocstrings directives targeting <code>src/arlogi/</code> modules</li>
+<li>MkDocs (with the mkdocstrings plugin) expands the directives into rendered API documentation during the build</li>
+<li><code>.github/workflows/deploy-docs.yml</code> runs <code>mkdocs build --strict</code> and publishes <code>site/</code> to GitHub Pages on pushes to <code>master</code> and <code>v*</code> tags</li>
 </ol>
 <h3 id="developer-all-containers">Developer → All Containers</h3>
 <p><strong>Protocol</strong>: Various (pip, pytest, HTTP)
@@ -2956,8 +2950,8 @@
 <h3 id="development-workflow">Development Workflow</h3>
 <pre class="mermaid"><code>flowchart LR
     Dev[Developer] --&gt;|Write Code| Src[Source Code]
-    Src --&gt;|Generate Docs| Gen[gen_ref_pages.py]
-    Gen --&gt;|Create Markdown| Ref[API Reference]
+    Dev --&gt;|Author| Ref[Reference Pages with mkdocstrings]
+    Src --&gt;|Imported by directives| Ref
     Ref --&gt;|Build| MkDocs[MkDocs Build]
     MkDocs --&gt;|Create| Site[Static Site]
 
@@ -2970,20 +2964,22 @@
 <ol>
 <li><strong>Python Package Deployment</strong>:</li>
 </ol>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uv<span class="w"> </span>build<span class="w">  </span><span class="c1"># Create .whl and .tar.gz</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>uv<span class="w"> </span>publish<span class="w">  </span><span class="c1"># Upload to PyPI</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>uv<span class="w"> </span>build<span class="w">  </span><span class="c1"># Create .whl and .tar.gz locally (verification only)</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="c1"># Actual publication: push a vX.Y.Z tag; .github/workflows/publish.yml</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="c1"># verifies the tag against pyproject.toml, builds, and uploads via</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1"># pypa/gh-action-pypi-publish using the PYPI_API_TOKEN repository secret</span>
 </span></code></pre></div>
 <ol>
 <li><strong>Documentation Deployment</strong>:</li>
 </ol>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>python<span class="w"> </span>docs/scripts/gen_ref_pages.py<span class="w">  </span><span class="c1"># Generate API docs</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>mkdocs<span class="w"> </span>build<span class="w">  </span><span class="c1"># Build static site</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>docs/scripts/build_pub.sh<span class="w">  </span><span class="c1"># Deploy to nginx</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict<span class="w">  </span><span class="c1"># Build static site locally</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="c1"># Actual deployment: .github/workflows/deploy-docs.yml runs the same</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="c1"># strict build and publishes site/ to GitHub Pages on master/v* pushes</span>
 </span></code></pre></div>
 <ol>
 <li><strong>Test Execution</strong>:</li>
-<li>Local: <code>uv run pytest</code></li>
-<li>CI/CD: Integrated into GitHub Actions or similar</li>
+<li>Local: <code>uv run --no-sync pytest</code></li>
+<li>CI/CD: <code>.github/workflows/ci.yml</code> no-otel/otel matrix on every push and PR</li>
 </ol>
 <hr />
 <h2 id="technology-choices-rationale">Technology Choices Rationale</h2>
@@ -3054,7 +3050,8 @@
 <ul>
 <li><strong>Python Package</strong>: No external network calls (except optional syslog)</li>
 <li><strong>Test Suite</strong>: No security concerns (local execution)</li>
-<li><strong>Documentation Site</strong>: Static files (no server-side execution), SSH key auth for deployment</li>
+<li><strong>Documentation Site</strong>: Static files (no server-side execution); deployment is automated by <code>.github/workflows/deploy-docs.yml</code> with the CI-provided <code>GITHUB_TOKEN</code></li>
+<li><strong>Package Publication</strong>: Upload happens only inside <code>.github/workflows/publish.yml</code> using the <code>PYPI_API_TOKEN</code> repository secret; no workstation holds publication credentials</li>
 </ul>
 <hr />
 <h2 id="summary">Summary</h2>
@@ -3062,7 +3059,7 @@
 <ol>
 <li><strong>Python Package</strong>: The core library deployed to PyPI for application developers</li>
 <li><strong>Test Suite</strong>: Quality assurance ensuring library correctness and reliability</li>
-<li><strong>Documentation Site</strong>: Auto-generated documentation deployed to a web server</li>
+<li><strong>Documentation Site</strong>: Strictly built documentation deployed to GitHub Pages</li>
 </ol>
 <p>Each container uses appropriate technologies for its purpose and has well-defined interfaces for communication with other containers and external systems. The containers support independent development, testing, and deployment while working together to provide a complete, high-quality logging library for Python developers.</p>
 
