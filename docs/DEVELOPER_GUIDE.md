@@ -710,6 +710,15 @@ def public_function(arg1: str) -> bool:
 
 ### GitHub Actions Workflow
 
+CI delegates all quality checks to a single reusable workflow,
+`.github/workflows/_quality.yml`, which defines the canonical
+`lint-and-test` matrix job. `ci.yml` calls it on every push to `master` and
+every pull request, and `publish.yml` calls it as the `test` job that gates
+publication, so the lint, type, contract, and test gates are defined exactly
+once.
+
+Caller (`ci.yml`):
+
 ```yaml
 name: CI
 
@@ -718,6 +727,26 @@ on:
     branches:
       - master
   pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    uses: ./.github/workflows/_quality.yml
+```
+
+Reusable workflow (`_quality.yml`), running the `Core Only (no-otel)` and
+`Full Suite + Lint (otel)` legs with `--frozen --no-dev` sync isolation and
+`--no-sync` on every `uv run`, and the `ruff` (`src/ tests/ scripts/`),
+`mypy src`, and `python scripts/check_contracts.py` checks on the
+`run-lint == 'true'` leg:
+
+```yaml
+name: Reusable Quality Workflow
+
+on:
+  workflow_call:
 
 permissions:
   contents: read
