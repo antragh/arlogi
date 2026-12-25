@@ -26,7 +26,10 @@ concurrency:
     proxy._lock -> meter._lock ordering during MeterProvider slot reset.
   cleanup: >
     shutdown_tracing() and shutdown_metrics() always clear cached and global
-    provider state in finally blocks so subsequent setup calls succeed cleanly.
+    provider state in finally blocks so subsequent setup calls succeed cleanly;
+    the combined _reset_global_provider_slots() seam (consumed by the test
+    fixture, not by the shutdown helpers) shuts down any provider still in a
+    global slot and releases both slots together.
 invariants:
   - id: INV-OTEL-001
     statement: >

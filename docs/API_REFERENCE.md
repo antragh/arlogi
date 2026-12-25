@@ -549,12 +549,13 @@ syslog_logger = LoggerFactory.get_syslog_logger("security")
 
 **Internal Methods:**
 
-| Method                             | Description           |
-| ---------------------------------- | --------------------- |
-| `_initialize_trace_level()`        | Register TRACE level  |
-| `_configure_root_logger(config)`   | Set root logger level |
-| `_clear_and_add_handlers(config)`  | Configure handlers    |
-| `_configure_module_levels(config)` | Set module levels     |
+| Method                                 | Description                             |
+| -------------------------------------- | --------------------------------------- |
+| `_initialize_trace_level()`            | Register TRACE level                    |
+| `_configure_root_logger(config)`       | Set root logger level                   |
+| `_clear_and_add_handlers(config)`      | Configure handlers                      |
+| `_resolve_module_levels(config)`       | Pre-resolve module levels before swap   |
+| `_apply_resolved_module_levels(levels)` | Apply pre-resolved module levels        |
 
 ---
 
@@ -634,6 +635,8 @@ When installed with `arlogi[otel]`, `arlogi.otel` exports:
 - `RotatingJsonlSpanExporter` / `RotatingJsonlMetricExporter`
 
 Bare `import arlogi.otel` and `import arlogi.otel.decorator` never eagerly import `opentelemetry.sdk`.
+
+**Shared telemetry directories.** Writers in the same process that share a `file_dir` (even with the same `file_prefix`) are protected from each other: retention pruning excludes every registered active file, so co-located exporters never delete each other's live files. Separate OS processes have no cross-process visibility of active files and MUST use distinct `file_prefix` values (for example including the worker or process id) when writing into the same `file_dir`, so each process's pruning only ever matches its own files.
 
 ---
 

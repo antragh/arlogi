@@ -199,3 +199,46 @@ def test_trace_logger_process_params_never_mutates_caller_extra(keys: list[str],
     kwargs: dict[str, Any] = {"extra": original_extra, "caller_depth": depth}
     trace_logger._process_params("hello", kwargs)
     assert original_extra == snapshot
+
+
+UNDERSCORE_EXTRA_KEYS = st.lists(
+    st.one_of(
+        st.just("_arlogi_attribution"),
+        st.text(alphabet=st.characters(blacklist_categories=("Cs",)), min_size=0, max_size=16).map(lambda s: f"_{s}"),
+    ),
+    min_size=1,
+    max_size=4,
+    unique=True,
+)
+
+
+@pytest.mark.invariant("INV-JSON-001")
+@given(
+    underscore_keys=UNDERSCORE_EXTRA_KEYS,
+    visible_key=EXTRA_KEYS.filter(lambda k: not k.startswith("_")),
+    visible_val=st.one_of(SAFE_UNICODE, st.integers(), st.none()),
+)
+def test_underscore_prefixed_record_attributes_are_reserved_and_never_emitted(
+    underscore_keys: list[str],
+    visible_key: str,
+    visible_val: Any,
+) -> None:
+    """Keys starting with "_" are internal; they never reach output at any nesting."""
+    extra: dict[str, Any] = {key: f"reserved_{index}" for index, key in enumerate(underscore_keys)}
+    extra.setdefault("_arlogi_attribution", {"module": "hidden.caller", "line": 1})
+    if visible_key in extra:
+        return
+    extra[visible_key] = visible_val
+
+    record = _make_record("reserved keys", extra)
+
+    parsed = json.loads(JSONFormatter().format(record))
+    assert visible_key in parsed or visible_key in (parsed.get("extra") or {})
+    assert not any(key.startswith("_") for key in parsed)
+    assert not any(key.startswith("_") for key in (parsed.get("extra") or {}))
+
+    formatted = SyslogJSONFormatter().format(record)
+    json_part = formatted.split(": ", 1)[1] if ": " in formatted else formatted
+    parsed_syslog = json.loads(json_part)
+    assert not any(key.startswith("_") for key in parsed_syslog)
+    assert not any(key.startswith("_") for key in (parsed_syslog.get("extra") or {}))

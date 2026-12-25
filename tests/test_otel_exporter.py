@@ -2,6 +2,7 @@ import json
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -354,3 +355,146 @@ def test_writer_open_two_writers_same_second_and_suffix_exhaustion(tmp_path, cap
     assert w3._broken is True
     assert sum("Telemetry file writer disabled" in r.message for r in caplog.records) == 1
     w3.close()
+
+
+def test_two_writers_sharing_directory_and_prefix_survive_at_retention_one(tmp_path):
+    """A second co-located in-process writer must never prune the first writer's live file."""
+    from arlogi.otel import _files
+
+    before = _files._active_paths_snapshot()
+    w1 = _RotatingJsonlWriter(tmp_path, "t", rotate_hours=24, retention_count=1)
+    assert w1.write_line(json.dumps({"writer": 1}))
+    assert str(w1._active_path) in _files._active_paths_snapshot()
+
+    w2 = _RotatingJsonlWriter(tmp_path, "t", rotate_hours=24, retention_count=1)
+    assert w2.write_line(json.dumps({"writer": 2}))
+
+    files = sorted(tmp_path.glob("t-*.jsonl"))
+    assert len(files) == 2  # both live active files survive retention pruning at keep=0
+    assert w1._active_path != w2._active_path
+    for writer, payload in ((w1, {"writer": 1}), (w2, {"writer": 2})):
+        assert writer._active_path is not None
+        lines = [json.loads(line) for line in writer._active_path.read_text(encoding="utf-8").splitlines()]
+        assert lines == [payload]  # every line exactly once, in its own file
+
+    w1.close()
+    w2.close()
+    assert _files._active_paths_snapshot() == before  # zero leaked registry entries
+
+
+def test_closed_writer_file_returns_to_normal_retention(tmp_path):
+    """After close(), the former active file is an ordinary archive candidate again."""
+    from arlogi.otel import _files
+
+    before = _files._active_paths_snapshot()
+    w1 = _RotatingJsonlWriter(tmp_path, "t", rotate_hours=24, retention_count=1)
+    assert w1.write_line(json.dumps({"a": 1}))
+    first_path = w1._active_path
+    assert first_path is not None and first_path.exists()
+    w1.close()
+    assert str(first_path) not in _files._active_paths_snapshot()
+
+    w2 = _RotatingJsonlWriter(tmp_path, "t", rotate_hours=24, retention_count=1)
+    assert w2.write_line(json.dumps({"b": 2}))
+    assert not first_path.exists()  # eligible for pruning again, keep=0
+    assert w2._active_path is not None and w2._active_path.exists()
+    w2.close()
+    assert _files._active_paths_snapshot() == before  # zero leaked entries from this test
+
+
+def test_io_degraded_writer_releases_active_path_registration(tmp_path):
+    class _BrokenStream:
+        closed = False
+
+        def write(self, data: str) -> None:
+            raise OSError("disk gone")
+
+        def flush(self) -> None:
+            pass
+
+        def close(self) -> None:
+            self.closed = True
+
+    from arlogi.otel import _files
+
+    before = _files._active_paths_snapshot()
+    writer = _RotatingJsonlWriter(tmp_path, "d", rotate_hours=24, retention_count=5)
+    assert writer.write_line('{"ok": true}')
+    registered = str(writer._active_path)
+    assert registered in _files._active_paths_snapshot()
+
+    writer._stream = _BrokenStream()  # type: ignore[assignment]
+    assert writer.write_line('{"never": true}') is False
+    assert writer._broken is True
+    assert registered not in _files._active_paths_snapshot()
+    assert _files._active_paths_snapshot() == before
+
+
+def test_rotation_transition_reregisters_new_active_path(tmp_path):
+    """On rotation the old file is released back to retention and the new active path is registered."""
+    from arlogi.otel import _files
+
+    before = _files._active_paths_snapshot()
+    clock = {"now": 1_700_000_000.0}
+    writer = _RotatingJsonlWriter(tmp_path, "t", rotate_hours=1, retention_count=5)
+    writer._now = lambda: clock["now"]  # type: ignore[method-assign]
+    assert writer.write_line('{"first": true}')
+    old_path = str(writer._active_path)
+    assert old_path in _files._active_paths_snapshot()
+
+    clock["now"] += 3700
+    assert writer.write_line('{"second": true}')
+    new_path = str(writer._active_path)
+    assert new_path != old_path
+    assert new_path in _files._active_paths_snapshot()
+    assert old_path not in _files._active_paths_snapshot()  # rotated file is prunable again
+    writer.close()
+    assert _files._active_paths_snapshot() == before
+
+
+def test_writer_garbage_collected_without_close_releases_registration(tmp_path):
+    """A writer dropped without close() must not pin its file against pruning forever."""
+    import gc
+
+    from arlogi.otel import _files
+
+    before = _files._active_paths_snapshot()
+
+    writer = _RotatingJsonlWriter(tmp_path, "g", rotate_hours=24, retention_count=1)
+    assert writer.write_line(json.dumps({"a": 1}))
+    abandoned = str(writer._active_path)
+    assert abandoned in _files._active_paths_snapshot()
+
+    del writer  # dropped without close(); stream and claim die with the writer
+    gc.collect()
+    assert abandoned not in _files._active_paths_snapshot()
+    assert _files._active_paths_snapshot() == before
+
+    # The abandoned file is an ordinary archive candidate again: a new writer
+    # at retention_count=1 prunes it instead of being pinned out of it.
+    successor = _RotatingJsonlWriter(tmp_path, "g", rotate_hours=24, retention_count=1)
+    assert successor.write_line(json.dumps({"b": 2}))
+    assert not Path(abandoned).exists()
+    successor.close()
+    assert _files._active_paths_snapshot() == before
+
+
+def test_externally_closed_stream_reopen_releases_old_registration(tmp_path):
+    """The self-heal reopen path releases the previous claim even for an externally closed stream."""
+    from arlogi.otel import _files
+
+    before = _files._active_paths_snapshot()
+    writer = _RotatingJsonlWriter(tmp_path, "x", rotate_hours=24, retention_count=5)
+    assert writer.write_line(json.dumps({"a": 1}))
+    old_path = str(writer._active_path)
+    assert old_path in _files._active_paths_snapshot()
+
+    writer._stream.close()  # external close (survives between calls, e.g. test harness or os-level close)
+    assert writer.write_line(json.dumps({"b": 2})) is True
+
+    new_path = str(writer._active_path)
+    assert new_path != old_path
+    assert old_path not in _files._active_paths_snapshot()
+    assert new_path in _files._active_paths_snapshot()
+    writer.close()
+    assert _files._active_paths_snapshot() == before

@@ -295,15 +295,20 @@ class LoggerFactory:
     def _apply_configuration(cls, config: LoggingConfig) -> None:
         """Apply a LoggingConfig to the root logger.
 
+        Module levels are fully resolved before any handler is replaced or
+        closed, so a ``ValueError`` from module-level parsing surfaces
+        before the irreversible atomic handler swap.
+
         Args:
             config: The logging configuration to apply
         """
         with cls._init_lock:
             cls._initialize_trace_level()
+            resolved_levels = cls._resolve_module_levels(config)
             if not is_test_mode():
                 cls._clear_and_add_handlers(config)
             cls._configure_root_logger(config)
-            cls._configure_module_levels(config)
+            cls._apply_resolved_module_levels(resolved_levels)
             cls._initialized = True
 
     @classmethod
@@ -369,19 +374,34 @@ class LoggerFactory:
         LoggerFactory._swap_handlers(logger, [])
 
     @classmethod
-    def _configure_module_levels(cls, config: LoggingConfig) -> None:
-        """Apply module-specific log level overrides.
+    def _resolve_module_levels(cls, config: LoggingConfig) -> dict[str, int]:
+        """Resolve every module-level override to an integer without side effects.
+
+        Runs before the atomic handler swap so an invalid module level fails
+        fast while the previously active root handlers remain untouched.
 
         Args:
             config: The logging configuration
+
+        Returns:
+            Mapping of module name to resolved integer level
         """
-        if config.module_levels:
-            for name, m_level in config.module_levels.items():
-                logger = logging.getLogger(name)
-                resolved_level = config.resolve_module_level(name, m_level)
-                logger.setLevel(resolved_level)
-                # Ensure propagation to root for inherited settings
-                logger.propagate = True
+        return {
+            name: config.resolve_module_level(name, m_level) for name, m_level in (config.module_levels or {}).items()
+        }
+
+    @staticmethod
+    def _apply_resolved_module_levels(resolved_levels: dict[str, int]) -> None:
+        """Apply pre-resolved module-specific log level overrides.
+
+        Args:
+            resolved_levels: Mapping of module name to resolved integer level
+        """
+        for name, resolved_level in resolved_levels.items():
+            logger = logging.getLogger(name)
+            logger.setLevel(resolved_level)
+            # Ensure propagation to root for inherited settings
+            logger.propagate = True
 
     @staticmethod
     def is_test_mode() -> bool:

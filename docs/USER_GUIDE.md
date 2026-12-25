@@ -460,6 +460,8 @@ shutdown_tracing()
 shutdown_metrics()
 ```
 
+**Shared telemetry directories.** Exporters in the same process that share a `file_dir` (even with the same `file_prefix`) never prune each other's active files. Separate OS processes writing into the same `file_dir` MUST use distinct `file_prefix` values (for example `traces-worker-{pid}`), because retention pruning has no cross-process view of other processes' active files.
+
 ---
 
 ## Common Patterns

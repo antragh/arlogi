@@ -40,7 +40,10 @@ invariants:
   - id: INV-FACTORY-003
     statement: >
       is_test_mode() inspects sys.modules only (never env vars), configuration
-      follows explicit > ARLOGI_* > default precedence, and TraceLogger never
+      follows explicit > ARLOGI_* > default precedence, caller-owned mutable
+      configuration inputs (module_levels dicts, list syslog_address) are
+      snapshotted when a LoggingConfig is validated so post-construction
+      mutation cannot alter a built configuration, and TraceLogger never
       mutates caller-supplied extra dicts.
     check_kind: property
 public_contracts:
@@ -60,6 +63,7 @@ public_contracts:
       - zero-handler window during reconfiguration
     guarantees:
       - builds new handlers before detaching and closing previous handlers
+      - resolves all module levels to integers before the atomic handler swap
     enforces:
       - INV-FACTORY-001
       - INV-FACTORY-002

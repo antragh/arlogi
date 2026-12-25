@@ -1,11 +1,13 @@
 """Rotating JSONL file writer shared by the span and metric exporters."""
 
 import errno
+import itertools
 import logging
 import os
 import re
 import threading
 import time
+import weakref
 from datetime import datetime
 from pathlib import Path
 from typing import IO
@@ -34,6 +36,47 @@ def _validate_positive_int(value: int, name: str) -> int:
     return value
 
 
+# Module-level registry of resolved paths of currently active writer files, so
+# co-located in-process writers sharing a directory and prefix never prune each
+# other's live files. Each claim is a process-unique token: ``path -> set of
+# claims``. Unique claims make double-release impossible and let a
+# ``weakref.finalize`` hook (holding only the path and its token, never the
+# writer) reclaim the entry when a writer is garbage-collected without
+# ``close()``, without ever releasing another writer's claim on the same path.
+# Lock ordering is strictly ``writer._lock -> _ACTIVE_PATH_LOCK``:
+# register/release/snapshot run only while the owning writer holds its lock (or
+# unlocked, from finalize), and the registry helpers never call back into
+# writers, so no lock cycle is possible.
+_ACTIVE_PATH_LOCK = threading.Lock()
+_ACTIVE_PATHS: dict[str, set[int]] = {}
+_ACTIVE_CLAIMS = itertools.count()
+
+
+def _register_active_path(path: str) -> int:
+    """Claim ``path`` as an active resolved telemetry file and return the claim token."""
+    with _ACTIVE_PATH_LOCK:
+        claim = next(_ACTIVE_CLAIMS)
+        _ACTIVE_PATHS.setdefault(path, set()).add(claim)
+        return claim
+
+
+def _unregister_active_path(path: str, claim: int) -> None:
+    """Release the claim for ``path``; unknown paths and double releases are no-ops."""
+    with _ACTIVE_PATH_LOCK:
+        claims = _ACTIVE_PATHS.get(path)
+        if claims is None:
+            return
+        claims.discard(claim)
+        if not claims:
+            _ACTIVE_PATHS.pop(path, None)
+
+
+def _active_paths_snapshot() -> frozenset[str]:
+    """Return a snapshot of all currently registered active resolved paths."""
+    with _ACTIVE_PATH_LOCK:
+        return frozenset(_ACTIVE_PATHS)
+
+
 class _RotatingJsonlWriter:
     """Appends lines to `<directory>/<prefix>-YYYYMMDD-HHMMSS.jsonl`.
 
@@ -54,6 +97,7 @@ class _RotatingJsonlWriter:
         )
         self._stream: IO[str] | None = None
         self._active_path: Path | None = None
+        self._registered_claim: tuple[str, int] | None = None
         self._opened_at = 0.0
         self._broken = False
         self._closed = False
@@ -64,7 +108,16 @@ class _RotatingJsonlWriter:
         return time.time()
 
     def _close_stream_locked(self) -> None:
-        """Best-effort close and clear self._stream while holding self._lock."""
+        """Best-effort close and clear self._stream while holding self._lock.
+
+        Also releases this writer's active-path registry claim. This is the
+        single release seam shared by rotation transitions, externally closed
+        streams, I/O-failure degradation, and close(); it never raises and is
+        idempotent.
+        """
+        if self._registered_claim is not None:
+            released, self._registered_claim = self._registered_claim, None
+            _unregister_active_path(*released)
         if self._stream is not None and not self._stream.closed:
             try:
                 self._stream.close()
@@ -95,8 +148,10 @@ class _RotatingJsonlWriter:
                 return False
 
     def _open_new_file(self) -> None:
-        if self._stream is not None and not self._stream.closed:
-            self._stream.close()
+        # Idempotent and never raises; releases the previous registration even
+        # when the old stream was closed externally (stream is not None but
+        # already closed), which the self-heal reopen path reaches.
+        self._close_stream_locked()
         self._directory.mkdir(parents=True, exist_ok=True)
         stamp = datetime.fromtimestamp(self._now()).strftime("%Y%m%d-%H%M%S")
         flags = (
@@ -131,12 +186,29 @@ class _RotatingJsonlWriter:
             os.close(fd)
             raise
         self._active_path = target.resolve()
+        # Claim the new active path before pruning so the shared registry
+        # excludes every live writer's file (this writer's included). The
+        # finalize hook holds only the path and its unique claim token (never
+        # the writer), so a garbage-collected writer releases its own claim
+        # without ever pinning or prematurely releasing another writer's file.
+        # If the create above had failed, no claim exists and the previous one
+        # was already released by _close_stream_locked(), so nothing leaks.
+        registered = str(self._active_path)
+        claim = _register_active_path(registered)
+        self._registered_claim = (registered, claim)
+        weakref.finalize(self, _unregister_active_path, registered, claim)
         self._opened_at = self._now()
         self._prune()
 
     def _prune(self) -> None:
         archived_keep = max(0, self._retention_count - 1) if self._active_path is not None else self._retention_count
-        prune_archives(self._directory, self._archive_pattern, archived_keep, active_path=self._active_path)
+        prune_archives(
+            self._directory,
+            self._archive_pattern,
+            archived_keep,
+            active_path=self._active_path,
+            active_paths=_active_paths_snapshot(),
+        )
 
     def close(self) -> None:
         with self._lock:

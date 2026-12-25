@@ -29,8 +29,9 @@ invariants:
   - id: INV-JSON-001
     statement: >
       JSONFormatter and SyslogJSONFormatter produce crash-free single-line JSON
-      with protected envelope keys, and ColoredConsoleHandler defaults to
-      markup=False.
+      with protected envelope keys, record attributes whose keys start with
+      "_" are reserved for internal attributes and excluded from output
+      entirely, and ColoredConsoleHandler defaults to markup=False.
     check_kind: property
   - id: INV-JSON-002
     statement: >

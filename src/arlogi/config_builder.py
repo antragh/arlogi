@@ -70,7 +70,9 @@ class LoggingConfigBuilder:
         Example:
             >>> builder.with_module_levels({"app.database": "DEBUG", "external_api": "WARNING"})
         """
-        self._module_levels = levels
+        # Store a copy so later mutation of the caller's dict cannot alter
+        # the configuration this builder eventually produces.
+        self._module_levels = dict(levels)
         return self
 
     def with_json_file(self, file_name: str, console_also: bool = True) -> "LoggingConfigBuilder":

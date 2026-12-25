@@ -160,6 +160,32 @@ def _clear_global_meter_provider() -> None:
         logger.warning("could not release the global MeterProvider; re-initialisation may be ignored")
 
 
+def _reset_global_provider_slots() -> None:
+    """Best-effort reset of both OpenTelemetry global provider slots.
+
+    Shuts down any provider still occupying the global tracer or meter slot,
+    then releases both slots via the single-slot helpers. This is the one
+    auditable seam for global-slot teardown; it is consumed by the test-suite
+    reset fixture, not by ``shutdown_tracing()`` / ``shutdown_metrics()``,
+    which keep clearing only their own slot so a still-live or foreign global
+    provider is never torn down (INV-OTEL-001). All upstream internals are
+    attribute-guarded so a renamed upstream slot only warns and skips.
+    """
+    internal = getattr(metrics, "_internal", None)
+    occupants = [getattr(trace, "_TRACER_PROVIDER", None)]
+    if internal is not None:
+        occupants.append(getattr(internal, "_METER_PROVIDER", None))
+    for provider in occupants:
+        shutdown = getattr(provider, "shutdown", None)
+        if callable(shutdown):
+            try:
+                shutdown()
+            except Exception:
+                pass
+    _clear_global_tracer_provider()
+    _clear_global_meter_provider()
+
+
 def _build_resource(service_name: str, service_version: str | None) -> Resource:
     attributes: dict[str, str] = {"service.name": service_name, "host.name": socket.gethostname()}
     if service_version:

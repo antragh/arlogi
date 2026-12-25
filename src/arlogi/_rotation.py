@@ -2,12 +2,13 @@
 
 import os
 import re
+from collections.abc import Iterable
 
 
 def _entry_sort_key(
     entry: os.DirEntry[str],
     pattern: re.Pattern[str],
-    active_real: str | None,
+    active_reals: frozenset[str],
 ) -> tuple[int, str, int, str] | None:
     """Build a sort key tuple for a matching regular archive file, or None to skip."""
     match = pattern.match(entry.name)
@@ -19,9 +20,9 @@ def _entry_sort_key(
     except OSError:
         return None
 
-    if active_real is not None:
+    if active_reals:
         try:
-            if os.path.realpath(entry.path) == active_real:
+            if os.path.realpath(entry.path) in active_reals:
                 return None
         except OSError:
             pass
@@ -38,25 +39,47 @@ def _entry_sort_key(
     return (mtime_ns, stamp, suffix, entry.path)
 
 
+def _resolve_active_reals(
+    active_path: str | os.PathLike[str] | None,
+    active_paths: Iterable[str | os.PathLike[str]] | None,
+) -> frozenset[str]:
+    """Resolve active-path exclusions to realpaths, tolerating an OSError per path."""
+    candidates: list[str | os.PathLike[str]] = []
+    if active_path is not None:
+        candidates.append(active_path)
+    if active_paths is not None:
+        candidates.extend(active_paths)
+    reals: set[str] = set()
+    for path in candidates:
+        try:
+            reals.add(os.path.realpath(path))
+        except OSError:
+            continue
+    return frozenset(reals)
+
+
 def prune_archives(
     directory: str | os.PathLike[str],
     pattern: re.Pattern[str],
     keep: int,
     active_path: str | os.PathLike[str] | None = None,
+    active_paths: Iterable[str | os.PathLike[str]] | None = None,
 ) -> None:
     """Prune rotated archive files matching ``pattern``, keeping the newest ``keep`` files.
 
     Only regular files (evaluated without following symlinks) are counted and eligible
     for deletion. Archives are ordered newest-first by ``(st_mtime_ns, stamp, suffix)``.
+    Files resolving to ``active_path`` or to any entry of ``active_paths`` are excluded
+    from deletion; an unresolvable exclusion only skips that one path.
     All filesystem errors are handled non-fatally.
     """
     keep_count = max(0, keep)
-    active_real = os.path.realpath(active_path) if active_path is not None else None
+    active_reals = _resolve_active_reals(active_path, active_paths)
 
     try:
         with os.scandir(directory) as entries:
             candidates = [
-                item for entry in entries if (item := _entry_sort_key(entry, pattern, active_real)) is not None
+                item for entry in entries if (item := _entry_sort_key(entry, pattern, active_reals)) is not None
             ]
     except OSError:
         return

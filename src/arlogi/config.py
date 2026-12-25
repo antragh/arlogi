@@ -140,6 +140,18 @@ class LoggingConfig:
                     raise ValueError(f"Invalid module name: {name!r}")
                 self._validate_level(m_level)
 
+        # Snapshot validated caller-owned inputs so post-construction mutation
+        # of the caller's dict cannot alter this frozen configuration. The
+        # runtime type stays ``dict`` (annotated type is unchanged); the
+        # frozen dataclass requires ``object.__setattr__`` for the rewrite.
+        if self.module_levels is not None:
+            object.__setattr__(self, "module_levels", dict(self.module_levels))
+
+        # Normalize a mutable list ``syslog_address`` to a tuple so the
+        # frozen instance never aliases a caller-owned list (and stays hashable).
+        if isinstance(self.syslog_address, list):
+            object.__setattr__(self, "syslog_address", tuple(self.syslog_address))
+
         # Validate JSON file name
         if self.json_file_name is not None:
             validate_json_file_name(self.json_file_name)
@@ -242,10 +254,16 @@ class LoggingConfig:
     def to_dict(self) -> dict[str, Any]:
         """Convert configuration to a dictionary.
 
+        The returned ``module_levels`` value is a shallow copy, so mutating
+        the returned dictionary cannot alter this configuration.
+
         Returns:
             Dictionary representation of the configuration
         """
-        return {f.name: getattr(self, f.name) for f in fields(self)}
+        data: dict[str, Any] = {f.name: getattr(self, f.name) for f in fields(self)}
+        if data["module_levels"] is not None:
+            data["module_levels"] = dict(data["module_levels"])
+        return data
 
     @classmethod
     def from_kwargs(cls, **kwargs: Any) -> "LoggingConfig":
