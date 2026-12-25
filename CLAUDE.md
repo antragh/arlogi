@@ -1,3 +1,5 @@
+# Agent Guidance (`arlogi`)
+
 ## Source of truth
 
 - Live source code under `src/` and OpenSpec specifications under `openspec/specs/` are the authoritative sources of truth for behavior, architecture, and invariants.

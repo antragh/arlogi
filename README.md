@@ -1,3 +1,5 @@
+<!-- markdownlint-disable-file MD033 MD041 -->
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/antragh/arlogi/master/docs/logo.svg" width="200" alt="arlogi logo" loading="lazy">
 </p>
@@ -315,22 +317,22 @@ Run the unified offline verification script:
 Run tests with pytest:
 
 ```bash
-uv run pytest
+uv run --no-sync pytest
 ```
 
 Check linting, formatting, static types, and contracts:
 
 ```bash
-uv run ruff check src/ tests/ scripts/
-uv run ruff format --check src/ tests/ scripts/
-uv run mypy src
-uv run python scripts/check_contracts.py
+uv run --no-sync ruff check src/ tests/ scripts/
+uv run --no-sync ruff format --check src/ tests/ scripts/
+uv run --no-sync mypy src
+uv run --no-sync python scripts/check_contracts.py
 ```
 
 Build local documentation with strict link checking:
 
 ```bash
-uv run mkdocs build --strict
+uv run --no-sync mkdocs build --strict
 ```
 
 ## License

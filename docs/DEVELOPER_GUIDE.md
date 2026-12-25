@@ -392,12 +392,12 @@ Releases are managed with Commitizen (`cz`) and published automatically to PyPI 
 
    ```bash
    ./check
-   uv run ruff check src/ tests/ scripts/
-   uv run ruff format --check src/ tests/ scripts/
-   uv run mypy src
-   uv run python scripts/check_contracts.py
-   uv run pytest
-   uv run mkdocs build --strict
+   uv run --no-sync ruff check src/ tests/ scripts/
+   uv run --no-sync ruff format --check src/ tests/ scripts/
+   uv run --no-sync mypy src
+   uv run --no-sync python scripts/check_contracts.py
+   uv run --no-sync pytest
+   uv run --no-sync mkdocs build --strict
    ```
 
 2. **Bump Version and Changelog with Commitizen**
@@ -414,7 +414,7 @@ Releases are managed with Commitizen (`cz`) and published automatically to PyPI 
    git push origin master --tags
    ```
 
-   `.github/workflows/publish.yml` verifies `refs/tags/v*` matches `pyproject.toml` version, builds `sdist`/`wheel`, and publishes via trusted publishing.
+   `.github/workflows/publish.yml` runs the full lint/test matrix, verifies the `v*` tag matches the `pyproject.toml` version, builds the `sdist`/`wheel`, and publishes to PyPI via `pypa/gh-action-pypi-publish` authenticated with the `PYPI_API_TOKEN` repository secret, then creates the GitHub Release from the artifacts. Publication happens only in this tag-triggered workflow - there is no manual or local publish step.
 
 ### Release Notes Template
 
@@ -474,12 +474,12 @@ See [MIGRATION.md](docs/MIGRATION.md) for upgrade instructions.
 
    ```bash
    ./check
-   uv run ruff check src/ tests/ scripts/
-   uv run ruff format --check src/ tests/ scripts/
-   uv run mypy src
-   uv run python scripts/check_contracts.py
-   uv run pytest
-   uv run mkdocs build --strict
+   uv run --no-sync ruff check src/ tests/ scripts/
+   uv run --no-sync ruff format --check src/ tests/ scripts/
+   uv run --no-sync mypy src
+   uv run --no-sync python scripts/check_contracts.py
+   uv run --no-sync pytest
+   uv run --no-sync mkdocs build --strict
    ```
 
 5. **Commit Changes**

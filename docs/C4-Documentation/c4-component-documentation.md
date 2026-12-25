@@ -2,13 +2,13 @@
 
 ## Overview
 - **Name**: Documentation System
-- **Description**: Automated documentation generation, build, and deployment system for the arlogi logging library
+- **Description**: MkDocs-based documentation authoring, strict build, and automated deployment system for the arlogi logging library
 - **Type**: Documentation Infrastructure
-- **Technology**: MkDocs, Material Theme, MkDocstrings, Markdown, Python, Bash
+- **Technology**: MkDocs, Material Theme, MkDocstrings, Markdown, GitHub Actions
 
 ## Purpose
 
-The Documentation System component is responsible for generating, building, and publishing comprehensive technical documentation for the arlogi logging library. It automates the extraction of API documentation from Python source code, provides a modern web-based documentation interface, and includes deployment capabilities for publishing documentation to remote servers.
+The Documentation System component is responsible for authoring, building, and publishing comprehensive technical documentation for the arlogi logging library. It renders API documentation from docstrings through mkdocstrings `:::` directives embedded in hand-authored reference pages, provides a modern web-based documentation interface, and publishes the strictly built site to GitHub Pages via `.github/workflows/deploy-docs.yml`.
 
 This component serves as the bridge between the library's source code and its users, ensuring that API documentation stays synchronized with code changes and provides an intuitive, searchable interface for developers exploring the library's capabilities.
 
@@ -35,17 +35,15 @@ The system supports multiple documentation types:
 - **Syntax highlighting**: PyMdownX extensions for code highlighting and Mermaid diagram support
 - **Navigation management**: Automatic generation of hierarchical navigation structures
 
-### Developer Tools
-- **Reference page generator**: Python script (`gen_ref_pages.py`) for automated API documentation creation
-- **YAML navigation builder**: Generates MkDocs-compatible navigation configuration
-- **Source code analysis**: Regex-based extraction of classes and functions from Python files
-- **Markdown generation**: Creates MkDocs-autodoc compatible markdown files
+### Reference Authoring
+- **Hand-authored reference pages**: Markdown pages under `docs/reference/arlogi/` embed one mkdocstrings `:::` directive per module
+- **Directive rendering**: The mkdocstrings plugin renders classes, functions, signatures, type hints, and docstrings into the page during the build
+- **Explicit navigation**: `mkdocs.yml` lists every published page in `nav:`; no generated navigation scripts exist
 
 ### Deployment Automation
-- **Remote publishing**: Bash script (`build_pub.sh`) for deploying documentation to remote servers
-- **Secure transfer**: Uses SSH/rsync for secure file synchronization
-- **Incremental updates**: Efficiently syncs only changed files to remote server
-- **Key-based authentication**: Supports SSH key authentication for secure deployments
+- **Event-triggered workflow**: `.github/workflows/deploy-docs.yml` runs on pushes to `master` and `v*` tags (plus manual dispatch)
+- **Strict build gate**: Deployment proceeds only after `uv run --no-sync mkdocs build --strict` exits warning-free
+- **GitHub Pages publishing**: `peaceiris/actions-gh-pages` uploads `site/` using the CI-provided `GITHUB_TOKEN`; no remote host credentials exist anywhere in the pipeline
 
 ### Documentation Features
 - **Code copy functionality**: GitHub-style code copying for code examples
@@ -59,7 +57,7 @@ The system supports multiple documentation types:
 This component contains the following code-level elements:
 
 - **[c4-code-docs-reference.md](./c4-code-docs-reference.md)** - API Reference Documentation
-  - Documents the auto-generated API reference system
+  - Documents the mkdocstrings-rendered API reference system
   - Covers MkDocstrings integration and configuration
   - Describes module documentation structure and navigation
   - Details reference documentation for all arlogi modules (config, factory, handlers, levels, types)
@@ -74,7 +72,7 @@ This component contains the following code-level elements:
 uv run --no-sync mkdocs build --strict
 
 # Serve documentation locally for development
-uv run mkdocs serve
+uv run --no-sync mkdocs serve
 ```
 
 #### Documentation Deployment
@@ -174,40 +172,40 @@ C4Component
     title Component Diagram for Documentation System
 
     Container_Boundary(doc_system, "Documentation System") {
-        Component(gen_ref, "Reference Page Generator", "Python Script", "Generates API reference markdown from source code")
+        Component(ref_pages, "Reference Pages", "Markdown with mkdocstrings :::", "Hand-authored pages referencing arlogi modules")
         Component(mkdocs, "MkDocs Builder", "Static Site Generator", "Builds documentation site from markdown")
-        Component(ref_docs, "API Reference Docs", "Markdown Files", "Auto-generated API documentation")
+        Component(api_docs, "API Reference Docs", "Rendered Markdown", "API documentation rendered from directives")
         Component(user_docs, "User Documentation", "Markdown Files", "Manual user guides and tutorials")
-        Component(dev_scripts, "Deployment Scripts", "Bash/Python", "Automates documentation deployment")
+        Component(deploy_wf, "Deploy Workflow", "GitHub Actions", "deploy-docs.yml builds and publishes the site")
     }
 
     ComponentDb(site, "Built Documentation Site", "Static HTML/CSS/JS", "Deployable documentation website")
 
     Component_Ext(core_lib, "Core Logging Library", "Python Package", "arlogi library being documented")
 
-    System_Ext(remote_server, "Remote Web Server", "nginx web server")
+    System_Ext(gh_pages, "GitHub Pages", "Static documentation hosting")
     System_Ext(developers, "Developers", "Documentation consumers")
 
-    Rel(core_lib, gen_ref, "Provides source code and docstrings")
-    Rel(gen_ref, ref_docs, "Generates")
+    Rel(core_lib, ref_pages, "Provides source code and docstrings")
+    Rel(ref_pages, api_docs, "Rendered by mkdocstrings")
     Rel(user_docs, mkdocs, "Input")
-    Rel(ref_docs, mkdocs, "Input")
+    Rel(api_docs, mkdocs, "Input")
     Rel(mkdocs, site, "Builds")
-    Rel(site, dev_scripts, "Deployment")
-    Rel(dev_scripts, remote_server, "Publishes via SSH/rsync")
-    Rel(remote_server, developers, "Serves documentation")
+    Rel(deploy_wf, site, "Publishes")
+    Rel(deploy_wf, gh_pages, "Deploys to GitHub Pages")
+    Rel(gh_pages, developers, "Serves documentation")
 
-    UpdateRelStyle(gen_ref, ref_docs, "", "#ff6666", "solid", "2px")
+    UpdateRelStyle(ref_pages, api_docs, "", "#ff6666", "solid", "2px")
     UpdateRelStyle(mkdocs, site, "", "#ff6666", "solid", "2px")
 ```
 
 ## Component Interactions
 
-### Documentation Generation Flow
-1. **Source Code Analysis**: `gen_ref_pages.py` scans Python source files in `src/arlogi/`
-2. **API Extraction**: Uses regex to identify classes, functions, and their docstrings
-3. **Markdown Generation**: Creates MkDocs-compatible markdown files for each module
-4. **Navigation Creation**: Generates YAML navigation structure for MkDocs configuration
+### Documentation Authoring Flow
+1. **Directive Authoring**: Contributors maintain pages under `docs/reference/arlogi/`, each embedding a `:::` directive for one `src/arlogi/` module
+2. **Directive Expansion**: The mkdocstrings plugin resolves the directive against the installed package during the MkDocs build
+3. **API Extraction**: MkDocstrings reads docstrings, signatures, and type hints from the Python source
+4. **Navigation Creation**: The `nav:` section of `mkdocs.yml` lists every published page explicitly
 
 ### Documentation Build Flow
 1. **Input Collection**: MkDocs reads markdown files from `docs/` directory
@@ -217,10 +215,10 @@ C4Component
 5. **Asset Optimization**: Bundles CSS, JavaScript, and images
 
 ### Documentation Deployment Flow
-1. **Pre-flight Check**: `build_pub.sh` verifies SSH connectivity
-2. **File Synchronization**: Uses rsync to efficiently transfer changed files
-3. **Remote Publishing**: Copies files to nginx web server document root
-4. **Verification**: Confirms successful deployment
+1. **Trigger**: A push to `master` or a `v*` tag runs `.github/workflows/deploy-docs.yml`
+2. **Strict Build**: `uv run --no-sync mkdocs build --strict` fails the workflow on any warning
+3. **Jekyll Bypass**: `touch site/.nojekyll` is applied to the built output
+4. **Publishing**: `peaceiris/actions-gh-pages` uploads `site/` to the `gh-pages` branch, served by GitHub Pages
 
 ### User Access Flow
 1. **Browse**: Users access documentation via web browser
@@ -234,19 +232,16 @@ C4Component
 ### Documentation Generation
 - **MkDocs** (v1.5+): Static site generator
 - **Material Theme**: Modern documentation theme
-- **MkDocstrings** (v1.0+): Automatic API documentation
-- **Python** (3.10+): Script execution and code analysis
+- **MkDocstrings** (v1.0+): Renders API docs from `:::` directives
 - **Markdown**: Documentation authoring format
 
 ### Development Tools
 - **PyMdown Extensions**: Advanced Markdown features
-- **Python Standard Library**: `re`, `sys`, `pathlib` for code analysis
-- **Bash**: Shell scripting for deployment automation
+- **uv**: Lockfile-pinned environment for builds (`uv run --no-sync`)
 
 ### Deployment
-- **OpenSSH**: Secure remote access
-- **rsync**: Efficient file synchronization
-- **nginx**: Web server for hosting documentation
+- **GitHub Actions**: `.github/workflows/deploy-docs.yml` build-and-publish workflow
+- **GitHub Pages**: Static documentation hosting at `https://antragh.github.io/arlogi/`
 
 ### Documentation Features
 - **Mermaid.js**: Diagram rendering
@@ -256,16 +251,15 @@ C4Component
 ## Deployment Considerations
 
 ### Local Development
-- Scripts assume execution from repository root directory
-- Requires Python 3.x and Bash environment
-- MkDocs must be installed in development environment
-- Generated files committed to version control for consistency
+- Commands assume execution from the repository root directory
+- Requires `uv` and the lockfile-pinned environment (`uv sync --frozen --no-dev --group docs`)
+- `uv run --no-sync mkdocs serve` previews changes locally
+- Reference pages and guides are committed to version control; only `site/` is generated and gitignored
 
 ### Production Deployment
-- Remote server configuration hardcoded in `build_pub.sh`
-- SSH key authentication required for automated deployment
-- Target directory must exist and have proper permissions
-- nginx configuration must point to documentation root
+- Publication runs only in `.github/workflows/deploy-docs.yml` on `master`/`v*` pushes
+- The workflow authenticates with the CI-provided `GITHUB_TOKEN`; no server credentials exist in the repository
+- GitHub Pages serves the published `gh-pages` branch
 
 ### Build Artifacts
 - `site/` directory contains complete static site
@@ -274,7 +268,7 @@ C4Component
 - No server-side processing required
 
 ### Maintenance
-- Documentation should be regenerated when API changes are made
+- Run `uv run --no-sync mkdocs build --strict` whenever APIs or guides change so issues surface locally
 - MkDocs configuration updates require rebuild
 - Navigation structure must be manually maintained in `mkdocs.yml`
 - Theme customization requires CSS modifications in `docs/extra.css`
@@ -288,10 +282,9 @@ C4Component
 - **Examples**: Code examples in docstrings appear in API reference
 
 ### With Development Workflow
-- **CI/CD Integration**: Scripts can be integrated into automated pipelines
-- **Pre-commit Hooks**: Can generate documentation on code changes
-- **Version Control**: Generated documentation can be versioned with code
-- **Code Review**: Documentation updates can be reviewed alongside code
+- **CI/CD Integration**: `ci.yml` runs the docs example tests and `deploy-docs.yml` performs the strict build on every `master`/`v*` push
+- **Version Control**: Reference pages and guides are versioned with code
+- **Code Review**: Documentation updates are reviewed alongside code
 
 ### With External Services
 - **Web Hosting**: Can deploy to various static hosting platforms
@@ -311,8 +304,8 @@ C4Component
 ### Automated Validation
 - **MkDocs Build**: Catches markdown syntax errors
 - **MkDocstrings Validation**: Validates docstring format and references
-- **Script Testing**: Verify generation scripts produce expected output
-- **Deployment Testing**: Confirm successful remote deployment
+- **Docs Example Tests**: `tests/test_docs_examples.py` executes published examples against the runtime
+- **Strict Workflow Gate**: `deploy-docs.yml` publishes only after a warning-free `mkdocs build --strict`
 
 ### Continuous Improvement
 - **User Feedback**: Collect feedback on documentation clarity

@@ -32,7 +32,7 @@ The repository SHALL provide a root `AGENTS.md` constitution aligned with `CLAUD
 #### Scenario: Running unified offline checks locally
 
 - **WHEN** `./check` executes in a synced project environment
-- **THEN** it runs `ruff check src/ tests/ scripts/`, `ruff format --check src/ tests/ scripts/`, `mypy src`, `python scripts/check_contracts.py`, `openspec validate --all --no-interactive` (when `openspec` is installed), and local `markdownlint` / `markdownlint-cli` (when installed), skipping absent optional CLI binaries gracefully without triggering network requests
+- **THEN** it runs `ruff check src/ tests/ scripts/`, `ruff format --check src/ tests/ scripts/`, `mypy src`, `python scripts/check_contracts.py`, `openspec validate --all --strict --no-interactive` (which must pass with zero warnings and zero failures when `openspec` is installed), and local `markdownlint` / `markdownlint-cli` (when installed), skipping absent optional CLI binaries gracefully without triggering network requests
 
 ### Requirement: Property-based formatter and secret-hygiene verification nets
 

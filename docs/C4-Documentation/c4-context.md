@@ -307,7 +307,7 @@ Arlogi extends Python's standard logging module with modern features designed to
    LoggerFactory.apply_config(config)
    ```
 
-   - System: Python Package → LoggingConfig → LoggerFactory._configure_module_levels()
+   - System: Python Package → LoggingConfig → LoggerFactory._resolve_module_levels() → LoggerFactory._apply_resolved_module_levels()
 
 3. **Create Loggers**: Developer creates loggers for each module
 
@@ -680,7 +680,7 @@ C4Context
     System_Ext(pypi, "PyPI Package Repository", "Python package index")
     System_Ext(rich, "Rich Library", "Terminal formatting library")
     System_Ext(syslog, "Syslog Daemon", "System logging service")
-    System_Ext(nginx, "nginx Web Server", "Documentation hosting")
+    System_Ext(gh_pages, "GitHub Pages", "Documentation hosting")
 
     SystemDb(json_logs, "JSON Log Files", "Structured log output files")
     System_Ext(terminal, "Terminal/Console", "Command-line interface")
@@ -690,19 +690,19 @@ C4Context
     Rel(lib_dev, arlogi, "Uses", "caller attribution, TRACE level")
     Rel(qa_eng, arlogi, "Tests with", "pytest, test mode")
     Rel(devops_eng, arlogi, "Configures", "JSON, syslog, monitoring")
-    Rel(doc_user, nginx, "Reads docs from", "HTTP/HTTPS")
+    Rel(doc_user, gh_pages, "Reads docs from", "HTTP/HTTPS")
     Rel(contributor, arlogi, "Contributes to", "code, tests, docs")
 
-    Rel(arlogi, pypi, "Published to", "uv publish")
+    Rel(arlogi, pypi, "Published via", "publish.yml on v* tags")
     Rel(arlogi, rich, "Uses", "colored console output")
     Rel(arlogi, syslog, "Integrates with", "Unix socket/UDP")
     Rel(arlogi, json_logs, "Writes to", "JSONL format")
     Rel(arlogi, terminal, "Outputs to", "formatted logs")
     Rel(contributor, pytest, "Runs tests with", "pytest")
-    Rel(contributor, nginx, "Deploys docs to", "SSH/rsync")
+    Rel(contributor, gh_pages, "Publishes docs via", "push master/v* tag -> deploy-docs.yml")
 
-    UpdateRelStyle(doc_user, nginx, $offsetY="-2")
-    UpdateRelStyle(contributor, nginx, $offsetY="2")
+    UpdateRelStyle(doc_user, gh_pages, $offsetY="-2")
+    UpdateRelStyle(contributor, gh_pages, $offsetY="2")
 ```
 
 ---

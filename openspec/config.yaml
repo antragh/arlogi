@@ -22,4 +22,4 @@ rules:
   design:
     - Explicitly resolve concurrency/locking, error-recovery (fail-open vs fail-fast), and optional-dependency (`no-otel`) boundary impacts.
   tasks:
-    - Include verification steps for `uv run pytest`, `uv run ruff check src/ tests/`, and `uv run ruff format --check src/ tests/`.
+    - Include verification steps for `uv run --no-sync pytest`, `uv run --no-sync ruff check src/ tests/ scripts/`, and `uv run --no-sync ruff format --check src/ tests/ scripts/`.

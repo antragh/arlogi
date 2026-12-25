@@ -11,7 +11,7 @@ This file defines binding engineering, verification, and safety rules for AI age
 ## OpenSpec Lifecycle
 
 - Use the OpenSpec workflow (`propose` -> `apply` -> `archive`) for non-trivial behavioral, architectural, or governance changes.
-- Validate new changes strictly before apply (`openspec validate <change> --strict --no-interactive`) and validate the repository cleanly (`openspec validate --all --no-interactive`).
+- Validate new changes strictly before apply (`openspec validate <change> --strict --no-interactive`) and validate the repository cleanly (`openspec validate --all --strict --no-interactive`).
 - Never modify or archive unrelated active changes under `openspec/changes/`.
 
 ## Verification Rails (`./check` & Tests)
@@ -21,7 +21,7 @@ This file defines binding engineering, verification, and safety rules for AI age
   - `uv run --no-sync ruff format --check src/ tests/ scripts/`
   - `uv run --no-sync mypy src`
   - `uv run --no-sync python scripts/check_contracts.py`
-  - `openspec validate --all --no-interactive` (when `openspec` is installed)
+  - `openspec validate --all --strict --no-interactive` (when `openspec` is installed)
   - Local `markdownlint` / `markdownlint-cli` (when installed; never invokes `npx`)
 - Run `uv run --no-sync pytest` for the full test suite (including `[otel]` and `tests/property/`).
 - Verify optional-dependency isolation with `uv sync --dry-run --frozen --no-dev --group test` (must exclude `opentelemetry-sdk`, `mkdocs-material`, `commitizen`, and `radon`).

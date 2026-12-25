@@ -22,7 +22,7 @@ C4Container
     ContainerDb(log_files, "JSON Log Files", "JSONL format", "Structured log output files")
 
     System_Ext(pypi, "PyPI Package Repository", "Python package index")
-    System_Ext(web_server, "nginx Web Server", "Static web hosting")
+    System_Ext(gh_pages, "GitHub Pages", "Static documentation hosting")
     System_Ext(rich, "Rich Library", "Terminal formatting")
     System_Ext(syslog, "Syslog Daemon", "System logging service")
 
@@ -37,11 +37,11 @@ C4Container
     Rel(test_suite, python_package, "Tests", "import & validate")
     Rel(docs_site, python_package, "Documents", "Source code analysis")
 
-    Rel(python_package, pypi, "Published to", "uv publish/hatchling")
-    Rel(docs_site, web_server, "Deployed to", "SSH/rsync")
+    Rel(python_package, pypi, "Published via", "publish.yml + gh-action-pypi-publish")
+    Rel(docs_site, gh_pages, "Deployed via", "deploy-docs.yml")
 
     UpdateRelStyle(python_package, pypi, $offsetX="3", $offsetY="2")
-    UpdateRelStyle(docs_site, web_server, $offsetX="-3", $offsetY="2")
+    UpdateRelStyle(docs_site, gh_pages, $offsetX="-3", $offsetY="2")
 ```
 
 ## Containers
@@ -176,8 +176,10 @@ This container deploys the following component:
 # Build package
 uv build
 
-# Publish to PyPI
-uv publish
+# Publication is tag-triggered: pushing a vX.Y.Z tag runs
+# .github/workflows/publish.yml, which uploads to PyPI via
+# pypa/gh-action-pypi-publish using the PYPI_API_TOKEN repository secret
+git push origin master --tags
 
 # Install from PyPI
 uv add arlogi
@@ -464,14 +466,14 @@ uv run mkdocs serve
 
 ```bash
 # Build site strictly
-uv run mkdocs build --strict
-mkdocs build
+uv run --no-sync mkdocs build --strict
 
 # Serve locally (development)
-mkdocs serve
+uv run --no-sync mkdocs serve
 
-# Deploy to production
-docs/scripts/build_pub.sh
+# Deploy to GitHub Pages: handled by .github/workflows/deploy-docs.yml,
+# which builds with mkdocs build --strict and publishes site/ via
+# peaceiris/actions-gh-pages on pushes to master and v* tags
 ```
 
 **Scaling**:
@@ -498,15 +500,12 @@ docs/
 ├── CONFIGURATION_GUIDE.md    # Configuration options
 ├── ARCHITECTURE.md           # Architecture overview
 ├── extra.css                 # Custom styling
-├── reference/                # Auto-generated API docs
-│   └── arlogi/
+├── reference/                # API reference pages (hand-authored,
+│   └── arlogi/               # mkdocstrings-driven via ::: directives
 │       ├── config.md
 │       ├── factory.md
 │       ├── handlers.md
 │       └── ...
-├── scripts/                  # Documentation tools
-│   ├── gen_ref_pages.py     # API reference generator
-│   └── build_pub.sh         # Deployment script
 └── C4-Documentation/         # C4 architecture docs
     ├── c4-context.md
     ├── c4-container.md
@@ -517,12 +516,9 @@ docs/
 
 - **MkDocs**: Core static site generator
 - **Material for MkDocs**: Theme with search and navigation
-- **MkDocstrings**: API documentation from Python code
+- **MkDocstrings**: API documentation rendered into hand-authored reference pages
 - **PyMdown Extensions**: Markdown enhancements (syntax highlighting, Mermaid)
-- **Python 3.10+**: Script execution for doc generation
-- **Bash**: Deployment automation
-- **OpenSSH/rsync**: Secure file transfer
-- **nginx**: Production web server
+- **GitHub Actions**: `.github/workflows/deploy-docs.yml` builds with `mkdocs build --strict` and publishes `site/` to GitHub Pages
 
 ---
 
@@ -541,15 +537,13 @@ docs/
 
 ### Python Package → Documentation Site
 
-**Protocol**: Source code analysis and docstring extraction
-**Description**: Documentation generator reads Python source to create API reference
+**Protocol**: Static site build with mkdocstrings directive expansion
+**Description**: Reference pages reference Python modules and MkDocs builds the API reference
 **Data Flow**:
 
-1. gen_ref_pages.py scans `src/arlogi/` directory
-2. Extracts classes, functions, and docstrings using regex
-3. Creates markdown files with MkDocstrings directives
-4. MkDocs builds static HTML from markdown
-5. Site is deployed to nginx web server
+1. Hand-authored pages under `docs/reference/arlogi/` embed `:::` mkdocstrings directives targeting `src/arlogi/` modules
+2. MkDocs (with the mkdocstrings plugin) expands the directives into rendered API documentation during the build
+3. `.github/workflows/deploy-docs.yml` runs `mkdocs build --strict` and publishes `site/` to GitHub Pages on pushes to `master` and `v*` tags
 
 ### Developer → All Containers
 
@@ -571,8 +565,8 @@ docs/
 ```mermaid
 flowchart LR
     Dev[Developer] -->|Write Code| Src[Source Code]
-    Src -->|Generate Docs| Gen[gen_ref_pages.py]
-    Gen -->|Create Markdown| Ref[API Reference]
+    Dev -->|Author| Ref[Reference Pages with mkdocstrings]
+    Src -->|Imported by directives| Ref
     Ref -->|Build| MkDocs[MkDocs Build]
     MkDocs -->|Create| Site[Static Site]
 
@@ -588,21 +582,23 @@ flowchart LR
 1. **Python Package Deployment**:
 
    ```bash
-   uv build  # Create .whl and .tar.gz
-   uv publish  # Upload to PyPI
+   uv build  # Create .whl and .tar.gz locally (verification only)
+   # Actual publication: push a vX.Y.Z tag; .github/workflows/publish.yml
+   # verifies the tag against pyproject.toml, builds, and uploads via
+   # pypa/gh-action-pypi-publish using the PYPI_API_TOKEN repository secret
    ```
 
 2. **Documentation Deployment**:
 
    ```bash
-   python docs/scripts/gen_ref_pages.py  # Generate API docs
-   mkdocs build  # Build static site
-   docs/scripts/build_pub.sh  # Deploy to nginx
+   uv run --no-sync mkdocs build --strict  # Build static site locally
+   # Actual deployment: .github/workflows/deploy-docs.yml runs the same
+   # strict build and publishes site/ to GitHub Pages on master/v* pushes
    ```
 
 3. **Test Execution**:
-   - Local: `uv run pytest`
-   - CI/CD: Integrated into GitHub Actions or similar
+   - Local: `uv run --no-sync pytest`
+   - CI/CD: `.github/workflows/ci.yml` no-otel/otel matrix on every push and PR
 
 ---
 
@@ -681,7 +677,8 @@ All containers support configuration:
 
 - **Python Package**: No external network calls (except optional syslog)
 - **Test Suite**: No security concerns (local execution)
-- **Documentation Site**: Static files (no server-side execution), SSH key auth for deployment
+- **Documentation Site**: Static files (no server-side execution); deployment is automated by `.github/workflows/deploy-docs.yml` with the CI-provided `GITHUB_TOKEN`
+- **Package Publication**: Upload happens only inside `.github/workflows/publish.yml` using the `PYPI_API_TOKEN` repository secret; no workstation holds publication credentials
 
 ---
 
@@ -691,6 +688,6 @@ The arlogi system is organized into three containers that each serve distinct pu
 
 1. **Python Package**: The core library deployed to PyPI for application developers
 2. **Test Suite**: Quality assurance ensuring library correctness and reliability
-3. **Documentation Site**: Auto-generated documentation deployed to a web server
+3. **Documentation Site**: Strictly built documentation deployed to GitHub Pages
 
 Each container uses appropriate technologies for its purpose and has well-defined interfaces for communication with other containers and external systems. The containers support independent development, testing, and deployment while working together to provide a complete, high-quality logging library for Python developers.

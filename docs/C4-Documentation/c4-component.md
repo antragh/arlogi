@@ -58,25 +58,24 @@ The arlogi logging library consists of three main components that work together 
 ### Documentation System
 
 - **Name**: Documentation System
-- **Description**: Automated documentation generation, build, and deployment system for the arlogi logging library
+- **Description**: MkDocs documentation authoring, strict build, and automated deployment system for the arlogi logging library
 - **Documentation**: [c4-component-documentation.md](./c4-component-documentation.md)
 - **Type**: Documentation Infrastructure
-- **Technology**: MkDocs, Material Theme, MkDocstrings, Markdown, Python, Bash
+- **Technology**: MkDocs, Material Theme, MkDocstrings, Markdown, GitHub Actions
 
 **Key Responsibilities**:
 
-- Automatic API documentation generation from source code
-- Static site building and serving
-- Documentation deployment to web servers
-- Developer tools for reference page generation
+- Reference pages under `docs/reference/arlogi/` that render API docs from docstrings via mkdocstrings `:::` directives
+- Static site building with `mkdocs build --strict` and local serving
+- Documentation deployment to GitHub Pages via `.github/workflows/deploy-docs.yml`
 - User and developer guide maintenance
 
 **Key Features**:
 
-- Auto-generated API reference from Python docstrings
+- API reference rendered from Python docstrings by the mkdocstrings plugin
 - Modern web interface with search functionality
 - Mermaid diagram rendering
-- Automated deployment via SSH/rsync
+- Automated deployment via `.github/workflows/deploy-docs.yml` to GitHub Pages
 
 ---
 
@@ -102,7 +101,7 @@ C4Component
     System_Ext(rich, "Rich Library", "Terminal formatting")
     System_Ext(pytest, "pytest Framework", "Testing framework")
     System_Ext(mkdocs, "MkDocs", "Static site generator")
-    System_Ext(web_server, "Web Server", "nginx documentation hosting")
+    System_Ext(gh_pages, "GitHub Pages", "Static documentation hosting")
 
     Rel(developer, core_lib, "Uses", "import & logging")
     Rel(contributor, core_lib, "Develops", "contributes code")
@@ -115,7 +114,7 @@ C4Component
     Rel(core_lib, rich, "Uses", "colored output")
     Rel(test_suite, pytest, "Uses", "test framework")
     Rel(doc_system, mkdocs, "Uses", "build system")
-    Rel(doc_system, web_server, "Deploys to", "SSH/rsync")
+    Rel(doc_system, gh_pages, "Deployed via", "deploy-docs.yml")
 
     UpdateRelStyle(test_suite, core_lib, $offsetX="-3", $offsetY="0")
     UpdateRelStyle(doc_system, core_lib, $offsetX="3", $offsetY="0")
@@ -202,8 +201,8 @@ flowchart TB
 
 **With Core Logging Library**:
 
-- Extracts API documentation from Python source code
-- Generates reference pages for all modules
+- Reference pages embed mkdocstrings `:::` directives that render API docs from `src/arlogi/` modules
+- MkDocs builds the reference section from these hand-authored pages
 - Creates navigation structure based on module organization
 - Documents configuration classes and their parameters
 - Provides usage examples from test suite
@@ -212,8 +211,8 @@ flowchart TB
 
 - Uses MkDocs for static site generation
 - Uses Material theme for web interface
-- Uses MkDocstrings for automatic API documentation
-- Deploys to nginx web server via SSH/rsync
+- Uses MkDocstrings to expand `:::` directives during the build
+- Deploys to GitHub Pages via `.github/workflows/deploy-docs.yml` (`mkdocs build --strict` + `peaceiris/actions-gh-pages`)
 - Serves documentation to application developers
 
 ## Data Flow
@@ -227,10 +226,10 @@ flowchart LR
     end
 
     subgraph "Build Process"
-        Extract["MkDocstrings extracts API docs"]
-        Generate["gen_ref_pages.py generates reference"]
-        Build["MkDocs builds site"]
-        Deploy["build_pub.sh deploys"]
+        Author["Author reference page with ::: directive"]
+        Extract["mkdocstrings expands directives"]
+        Build["MkDocs builds site strictly"]
+        Deploy["deploy-docs.yml publishes"]
     end
 
     subgraph "Quality Assurance"
@@ -246,11 +245,11 @@ flowchart LR
 
     Dev --> Docstrings
     Dev --> Tests
-    Docstrings --> Extract
+    Docstrings --> Author
+    Author --> Extract
     Tests --> RunTests
 
-    Extract --> Generate
-    Generate --> Build
+    Extract --> Build
     Build --> Deploy
     Deploy --> Site
 
@@ -312,14 +311,13 @@ flowchart LR
 ### Supporting Technologies
 
 - **pytest-cov**: Coverage reporting
-- **MkDocstrings**: API documentation extraction
+- **MkDocstrings**: API documentation rendering via `:::` directives in reference pages
 - **Material Theme**: Documentation web interface
-- **SSH/rsync**: Documentation deployment
+- **GitHub Actions**: `deploy-docs.yml` documentation deployment to GitHub Pages
 
 ### Development Tools
 
 - **Python Standard Library**: logging, json, dataclasses, typing, etc.
-- **Bash**: Deployment automation scripts
 - **Markdown**: Documentation authoring
 - **Mermaid**: Architecture diagrams
 

@@ -28,6 +28,7 @@ docs/scripts/
 docs/superpowers/
 docs/rep/
 site/
+_tmp/
 
 logs/
 subdir/

@@ -105,35 +105,6 @@ Test-mode detection SHALL return `True` exclusively when `pytest` or `unittest` 
 - **WHEN** `PYTEST_CURRENT_TEST` is set in `os.environ` while neither `"pytest"` nor `"unittest"` is present in `sys.modules`
 - **THEN** `is_test_mode()` returns `False` and `setup_logging()` attaches configured handlers normally
 
-### Requirement: Non-empty JSON file name validation
-
-Wherever a JSON file name or base directory is accepted (`LoggingConfig`, the fluent builder, `setup_logging()`, `get_json_logger()`, and `JSONFileHandler`), a `json_file_name` that is not `None` MUST be a non-empty, non-whitespace `str` free of NUL bytes, and a `json_file_base_dir` / `base_dir` that is not `None` MUST be a `str` or `Path` (excluding `bool` and other non-path types) whose string form is non-empty after stripping whitespace and free of NUL bytes; otherwise `ValueError` SHALL be raised before any handler or filesystem side effect occurs. JSON file handler selection SHALL depend only on whether the name is `None`, never on its truthiness, so an invalid name never silently falls back to console or `stderr` output.
-
-#### Scenario: Rejecting an empty file name in configuration
-
-- **WHEN** a caller constructs `LoggingConfig(json_file_name="")`, `LoggingConfig(json_file_name="   ", json_file_base_dir="/tmp")`, `LoggingConfigBuilder().with_json_file("").build()`, or calls `setup_logging(json_file_name="", json_file_base_dir="/var/log/app")`
-- **THEN** each call MUST raise `ValueError` before any handler is created
-
-#### Scenario: Rejecting a non-string file name in configuration
-
-- **WHEN** a caller constructs `LoggingConfig(json_file_name=123)`
-- **THEN** construction MUST raise `ValueError`
-
-#### Scenario: Rejecting an empty file name for a dedicated JSON logger
-
-- **WHEN** a caller invokes `get_json_logger("audit", "")` or `get_json_logger("audit", "", base_dir="/tmp")`
-- **THEN** the call MUST raise `ValueError` stating the file name must be non-empty, and no `stderr` JSON handler is attached
-
-#### Scenario: Omitted file name still selects stderr JSON output
-
-- **WHEN** a caller invokes `get_json_logger("audit")` or applies `LoggingConfig(json_file_only=True)`
-- **THEN** a stream JSON handler writing to `stderr` is attached as before
-
-#### Scenario: Rejecting invalid json_file_base_dir values
-
-- **WHEN** a caller constructs `LoggingConfig(json_file_name="app.jsonl", json_file_base_dir=v)`, `LoggingConfigBuilder().with_json_file("app.jsonl").with_json_base_dir(v).build()`, or calls `get_json_logger("audit", "app.jsonl", base_dir=v)` with `v` in `("", "   ", 123, True, "\x00")`
-- **THEN** each call MUST raise `ValueError` before creating any directory or file, and containment MUST NOT silently anchor to `os.getcwd()`
-
 ### Requirement: Syslog format configuration and validation
 
 The configuration system SHALL provide a `syslog_format` setting defaulting to `"text"` and accepting only exact lowercase `"text"` or `"json"`, SHALL validate it eagerly on configuration creation (even when `use_syslog=False`), SHALL expose it on `LoggingConfigBuilder.with_syslog()`, and SHALL support keyword-only `syslog_format` in `setup_logging()` and `LoggerFactory.setup()` with conflict detection when combined with `config=`.
@@ -280,3 +251,40 @@ Empty or whitespace-only `ARLOGI_*` environment variables SHALL be ignored silen
 
 - **WHEN** `ARLOGI_LEVEL="DEBUG"` and `PYTEST_CURRENT_TEST="fake"` are set in a process with neither `pytest` nor `unittest` in `sys.modules`
 - **THEN** `setup_logging()` applies `ARLOGI_LEVEL` as trusted operator configuration while `is_test_mode()` still returns `False`
+
+### Requirement: JSON file name value validation
+
+Wherever a JSON file name is accepted (`LoggingConfig`, the fluent builder, `setup_logging()`, `get_json_logger()`, and `JSONFileHandler`), a `json_file_name` that is not `None` MUST be a non-empty, non-whitespace `str` free of NUL bytes; otherwise `ValueError` SHALL be raised before any handler or filesystem side effect occurs.
+
+#### Scenario: Rejecting an empty file name in configuration
+
+- **WHEN** a caller constructs `LoggingConfig(json_file_name="")`, `LoggingConfig(json_file_name="   ", json_file_base_dir="/tmp")`, `LoggingConfigBuilder().with_json_file("").build()`, or calls `setup_logging(json_file_name="", json_file_base_dir="/var/log/app")`
+- **THEN** each call MUST raise `ValueError` before any handler is created
+
+#### Scenario: Rejecting a non-string file name in configuration
+
+- **WHEN** a caller constructs `LoggingConfig(json_file_name=123)`
+- **THEN** construction MUST raise `ValueError`
+
+#### Scenario: Rejecting an empty file name for a dedicated JSON logger
+
+- **WHEN** a caller invokes `get_json_logger("audit", "")` or `get_json_logger("audit", "", base_dir="/tmp")`
+- **THEN** the call MUST raise `ValueError` stating the file name must be non-empty, and no `stderr` JSON handler is attached
+
+### Requirement: Valid JSON file base directory types and values
+
+Wherever a JSON file base directory is accepted (`LoggingConfig`, the fluent builder, `setup_logging()`, `get_json_logger()`, and `JSONFileHandler`), a `json_file_base_dir` / `base_dir` that is not `None` MUST be a `str` or `Path` (excluding `bool` and other non-path types) whose string form is non-empty after stripping whitespace and free of NUL bytes; otherwise `ValueError` SHALL be raised before any handler or filesystem side effect occurs.
+
+#### Scenario: Rejecting invalid json_file_base_dir values
+
+- **WHEN** a caller constructs `LoggingConfig(json_file_name="app.jsonl", json_file_base_dir=v)`, `LoggingConfigBuilder().with_json_file("app.jsonl").with_json_base_dir(v).build()`, or calls `get_json_logger("audit", "app.jsonl", base_dir=v)` with `v` in `("", "   ", 123, True, "\x00")`
+- **THEN** each call MUST raise `ValueError` before creating any directory or file, and containment MUST NOT silently anchor to `os.getcwd()`
+
+### Requirement: JSON file handler selection depends only on name absence
+
+JSON file handler selection SHALL depend only on whether the JSON file name is `None`, never on its truthiness, so an invalid name never silently falls back to console or `stderr` output.
+
+#### Scenario: Omitted file name still selects stderr JSON output
+
+- **WHEN** a caller invokes `get_json_logger("audit")` or applies `LoggingConfig(json_file_only=True)`
+- **THEN** a stream JSON handler writing to `stderr` is attached as before

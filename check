@@ -16,8 +16,8 @@ echo "==> check_contracts"
 uv run --no-sync python scripts/check_contracts.py
 
 if command -v openspec >/dev/null 2>&1; then
-  echo "==> openspec validate --all"
-  openspec validate --all --no-interactive
+  echo "==> openspec validate --all --strict"
+  openspec validate --all --strict --no-interactive
 else
   echo "[skip] openspec not installed"
 fi

@@ -124,7 +124,7 @@
 - `LoggerFactory.apply_config(config: LoggingConfig) -> None`
   - Description: Applies a LoggingConfig to the root logger under lock (Primary configuration method)
   - Location: `src/arlogi/factory.py:221`
-  - Dependencies: `_initialize_trace_level`, `_configure_root_logger`, `_clear_and_add_handlers`, `_configure_module_levels`
+  - Dependencies: `_initialize_trace_level`, `_configure_root_logger`, `_clear_and_add_handlers`, `_resolve_module_levels`, `_apply_resolved_module_levels`
 
 - `LoggerFactory._initialize_trace_level() -> None`
   - Description: Registers custom TRACE level with Python's logging module
@@ -141,10 +141,15 @@
   - Location: `src/arlogi/factory.py:254`
   - Dependencies: `HandlerFactory.create_handlers`
 
-- `LoggerFactory._configure_module_levels(config: LoggingConfig) -> None`
-  - Description: Applies module-specific log level overrides
-  - Location: `src/arlogi/factory.py:272`
+- `LoggerFactory._resolve_module_levels(config: LoggingConfig) -> dict[str, int]`
+  - Description: Resolves every `module_levels` entry to an integer before the atomic handler swap, so invalid levels fail without destroying handlers
+  - Location: `src/arlogi/factory.py:377`
   - Dependencies: `config.module_levels`, `config.resolve_module_level`
+
+- `LoggerFactory._apply_resolved_module_levels(resolved_levels: dict[str, int]) -> None`
+  - Description: Applies the pre-resolved module-specific integer log levels
+  - Location: `src/arlogi/factory.py:394`
+  - Dependencies: `logging.getLogger`
 
 - `LoggerFactory.is_test_mode() -> bool`
   - Description: Detects if running under a test runner (delegates to is_test_mode)
@@ -305,7 +310,7 @@
 - `LoggerFactory`
   - Description: Factory class for creating and configuring logger instances with global state management
   - Location: `src/arlogi/factory.py:169`
-  - Methods: `setup`, `apply_config`, `_initialize_trace_level`, `_configure_root_logger`, `_clear_and_add_handlers`, `_configure_module_levels`, `is_test_mode`, `get_logger`, `get_json_logger`, `get_syslog_logger`, `get_global_logger`
+  - Methods: `setup`, `apply_config`, `_initialize_trace_level`, `_configure_root_logger`, `_clear_and_add_handlers`, `_resolve_module_levels`, `_apply_resolved_module_levels`, `is_test_mode`, `get_logger`, `get_json_logger`, `get_syslog_logger`, `get_global_logger`
   - Dependencies: `logging` module, `HandlerFactory`, various handler classes
 
 #### handler_factory.py
