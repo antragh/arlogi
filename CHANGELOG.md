@@ -1,3 +1,10 @@
+## v0.612.4 (2026-12-25)
+
+### Fix
+
+- snapshot module levels and fence shared-dir retention pruning
+- redact OTLP endpoint credentials on error and adopt lite verification rails
+
 ## v0.612.3 (2026-12-04)
 
 ### Fix
