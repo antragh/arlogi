@@ -1,3 +1,9 @@
+## v0.613.0 (2026-12-26)
+
+### Feat
+
+- add literal console path prefix stripping
+
 ## v0.612.4 (2026-12-25)
 
 ### Fix
