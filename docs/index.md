@@ -1,6 +1,6 @@
 # Arlogi Library Documentation
 
-**Version:** 0.612.4
+**Version:** 0.613.0
 
 **Python:** 3.13+
 
