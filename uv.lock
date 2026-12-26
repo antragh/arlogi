@@ -17,7 +17,7 @@ wheels = [
 
 [[package]]
 name = "arlogi"
-version = "0.612.3"
+version = "0.612.4"
 source = { editable = "." }
 dependencies = [
     { name = "rich" },

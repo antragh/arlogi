@@ -42,6 +42,7 @@ class HandlerFactory:
             show_path=config.show_path,
             path_position=config.path_position,
             path_style=config.path_style,
+            path_strip_prefixes=config.path_strip_prefixes,
         )
 
     @staticmethod

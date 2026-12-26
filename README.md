@@ -134,7 +134,8 @@ ARLOGI_SHOW_TIME=true
 ARLOGI_SHOW_LEVEL=true
 ARLOGI_SHOW_PATH=true
 ARLOGI_PATH_POSITION=above
-ARLOGI_PATH_STYLE=filename
+ARLOGI_PATH_STYLE=relative
+ARLOGI_PATH_STRIP_PREFIXES=.venv/lib/python3.13/,src/myapp/
 ```
 
 ```python
@@ -226,7 +227,8 @@ setup_logging(
     show_level=True,
     show_path=True,
     path_position="above",   # "right" (default), "above", or "below"
-    path_style="filename",   # "relative" (default) or "filename"
+    path_style="relative",   # "relative" (default) or "filename"
+    path_strip_prefixes=(".venv/lib/python3.13/", "src/myapp/"),  # literal segment prefixes
 )
 ```
 

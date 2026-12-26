@@ -6,8 +6,16 @@ less error-prone than direct constructor calls.
 """
 
 import logging
+from collections.abc import Sequence
 
-from .config import LoggingConfig, PathPosition, PathStyle, RotateSchedule, SyslogFormat
+from .config import (
+    LoggingConfig,
+    PathPosition,
+    PathStyle,
+    RotateSchedule,
+    SyslogFormat,
+    validate_path_strip_prefixes,
+)
 
 
 class LoggingConfigBuilder:
@@ -39,6 +47,7 @@ class LoggingConfigBuilder:
         self._show_path = True
         self._path_position: PathPosition = "right"
         self._path_style: PathStyle = "relative"
+        self._path_strip_prefixes: tuple[str, ...] = ()
 
     def with_level(self, level: str | int) -> "LoggingConfigBuilder":
         """Set the global log level.
@@ -163,6 +172,7 @@ class LoggingConfigBuilder:
         show_path: bool = True,
         path_position: PathPosition = "right",
         path_style: PathStyle = "relative",
+        path_strip_prefixes: Sequence[str] | None = None,
     ) -> "LoggingConfigBuilder":
         """Configure console output format.
 
@@ -172,6 +182,7 @@ class LoggingConfigBuilder:
             show_path: Show file paths (default: True)
             path_position: Path placement ("right", "above", or "below", default: "right")
             path_style: Path format ("relative" or "filename", default: "relative")
+            path_strip_prefixes: Literal directory prefixes to strip from relative console paths
 
         Returns:
             Self for method chaining
@@ -184,6 +195,7 @@ class LoggingConfigBuilder:
         self._show_path = show_path
         self._path_position = path_position
         self._path_style = path_style
+        self._path_strip_prefixes = validate_path_strip_prefixes(path_strip_prefixes)
         return self
 
     def with_rotation(self, schedule: RotateSchedule, retention_count: int | None = None) -> "LoggingConfigBuilder":
@@ -231,4 +243,5 @@ class LoggingConfigBuilder:
             show_path=self._show_path,
             path_position=self._path_position,
             path_style=self._path_style,
+            path_strip_prefixes=self._path_strip_prefixes,
         )

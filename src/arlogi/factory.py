@@ -7,7 +7,7 @@ and caller attribution features.
 
 import logging
 import threading
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any
@@ -223,6 +223,7 @@ class LoggerFactory:
         syslog_format: SyslogFormat | _Unset = _UNSET,
         path_position: PathPosition | _Unset = _UNSET,
         path_style: PathStyle | _Unset = _UNSET,
+        path_strip_prefixes: Sequence[str] | None | _Unset = _UNSET,
         config: LoggingConfig | None = None,
     ) -> None:
         """Centralized logging setup for arlogi.
@@ -248,6 +249,7 @@ class LoggerFactory:
             syslog_format: Syslog output format ("text" or "json", default: "text")
             path_position: Console path placement ("right", "above", or "below", default: "right")
             path_style: Console path formatting ("relative" or "filename", default: "relative")
+            path_strip_prefixes: Literal directory prefixes to strip from relative console paths (default: ())
             config: Optional pre-built LoggingConfig (cannot be combined with explicit overrides)
         """
         raw_params: dict[str, Any] = {
@@ -266,6 +268,7 @@ class LoggerFactory:
             "show_path": show_path,
             "path_position": path_position,
             "path_style": path_style,
+            "path_strip_prefixes": path_strip_prefixes,
         }
         if config is not None:
             overridden = [k for k, v in raw_params.items() if v is not _UNSET]
@@ -581,6 +584,7 @@ def setup_logging(
     syslog_format: SyslogFormat | _Unset = _UNSET,
     path_position: PathPosition | _Unset = _UNSET,
     path_style: PathStyle | _Unset = _UNSET,
+    path_strip_prefixes: Sequence[str] | None | _Unset = _UNSET,
     config: LoggingConfig | None = None,
 ) -> None:
     """Set up arlogi logging with the specified configuration.
@@ -623,6 +627,7 @@ def setup_logging(
         syslog_format=syslog_format,
         path_position=path_position,
         path_style=path_style,
+        path_strip_prefixes=path_strip_prefixes,
         config=config,
     )
 

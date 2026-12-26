@@ -8,7 +8,7 @@ import logging
 import os
 import sys
 import warnings
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -43,6 +43,33 @@ def validate_path_style(value: Any) -> PathStyle:
         valid = ", ".join(sorted(VALID_PATH_STYLES))
         raise ValueError(f"Invalid path_style: {value!r}. Valid values: {valid}")
     return cast("PathStyle", value)
+
+
+def _normalize_single_strip_prefix(item: Any) -> str:
+    """Validate and normalize one literal console path strip prefix."""
+    if not isinstance(item, str):
+        raise ValueError(f"path_strip_prefixes items must be str, got {type(item).__name__}")
+    if not item.strip() or "\x00" in item:
+        raise ValueError(f"Invalid path_strip_prefixes item: {item!r}. Must be non-empty and free of NUL bytes.")
+    normalized = item.replace("\\", "/").rstrip("/")
+    if not normalized:
+        raise ValueError(f"Invalid path_strip_prefixes item: {item!r}. Slash-only prefixes are not allowed.")
+    return normalized + "/"
+
+
+def validate_path_strip_prefixes(value: Any) -> tuple[str, ...]:
+    """Validate and normalize literal console path strip prefixes.
+
+    Accepts ``None`` (normalized to ``()``) or a ``Sequence[str]`` (excluding
+    ``str`` and ``bytes``). Each item has backslashes replaced with ``/``,
+    trailing slashes stripped, and a single trailing ``/`` appended so prefix
+    matching always occurs on a path-segment boundary.
+    """
+    if value is None:
+        return ()
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence):
+        raise ValueError(f"path_strip_prefixes must be a sequence of str or None, got {type(value).__name__}")
+    return tuple(_normalize_single_strip_prefix(item) for item in value)
 
 
 def validate_syslog_format(value: Any) -> SyslogFormat:
@@ -105,6 +132,7 @@ class LoggingConfig:
         show_path: Show file paths in console output
         path_position: Console path placement ("right", "above", or "below", default: "right")
         path_style: Console path formatting ("relative" or "filename", default: "relative")
+        path_strip_prefixes: Literal directory prefixes stripped from relative console paths
     """
 
     level: int | str = logging.INFO
@@ -122,6 +150,7 @@ class LoggingConfig:
     show_path: bool = True
     path_position: PathPosition = "right"
     path_style: PathStyle = "relative"
+    path_strip_prefixes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate configuration after initialization."""
@@ -132,6 +161,7 @@ class LoggingConfig:
         validate_syslog_format(self.syslog_format)
         validate_path_position(self.path_position)
         validate_path_style(self.path_style)
+        object.__setattr__(self, "path_strip_prefixes", validate_path_strip_prefixes(self.path_strip_prefixes))
 
         # Validate module levels if provided
         if self.module_levels:
@@ -393,27 +423,60 @@ def _parse_env_choice(env_var: str, valid_values: frozenset[str], default: str) 
     return None
 
 
+def _parse_env_path_strip_prefixes() -> tuple[str, ...] | None:
+    """Parse comma-separated ARLOGI_PATH_STRIP_PREFIXES, warning and falling back on invalid values."""
+    raw = os.environ.get("ARLOGI_PATH_STRIP_PREFIXES")
+    if raw is None or not raw.strip():
+        return None
+    parts = [segment.strip() for segment in raw.split(",") if segment.strip()]
+    if not parts:
+        warnings.warn(
+            f"Invalid ARLOGI_PATH_STRIP_PREFIXES={raw!r}; no valid prefixes found; falling back to ().",
+            UserWarning,
+            skip_file_prefixes=(_ARLOGI_PACKAGE_PREFIX,),
+        )
+        return None
+    try:
+        return validate_path_strip_prefixes(parts)
+    except ValueError as exc:
+        warnings.warn(
+            f"Invalid ARLOGI_PATH_STRIP_PREFIXES={raw!r}; {exc}; falling back to ().",
+            UserWarning,
+            skip_file_prefixes=(_ARLOGI_PACKAGE_PREFIX,),
+        )
+        return None
+
+
+def _resolve_scalar_env_overrides(excluded: set[str]) -> dict[str, Any]:
+    """Read boolean and choice ARLOGI_* overrides for fields not in excluded."""
+    overrides: dict[str, Any] = {}
+    for field_name, env_var, default in _BOOL_ENV_SPECS:
+        if field_name not in excluded:
+            parsed_bool = _parse_env_bool(env_var, default)
+            if parsed_bool is not None:
+                overrides[field_name] = parsed_bool
+    for field_name, env_var, valid_values, default_choice in _CHOICE_ENV_SPECS:
+        if field_name not in excluded:
+            parsed_choice = _parse_env_choice(env_var, valid_values, default_choice)
+            if parsed_choice is not None:
+                overrides[field_name] = parsed_choice
+    return overrides
+
+
 def resolve_env_overrides(exclude: Iterable[str] = ()) -> dict[str, Any]:
     """Read ARLOGI_* overrides from os.environ for fields not in exclude."""
     excluded = set(exclude)
-    overrides: dict[str, Any] = {}
+    overrides = _resolve_scalar_env_overrides(excluded)
 
     if "level" not in excluded:
         parsed_level = _parse_env_level()
         if parsed_level is not None:
             overrides["level"] = parsed_level
 
-    for field_name, env_var, default in _BOOL_ENV_SPECS:
-        if field_name not in excluded:
-            parsed_bool = _parse_env_bool(env_var, default)
-            if parsed_bool is not None:
-                overrides[field_name] = parsed_bool
-
-    for field_name, env_var, valid_values, default_choice in _CHOICE_ENV_SPECS:
-        if field_name not in excluded:
-            parsed_choice = _parse_env_choice(env_var, valid_values, default_choice)
-            if parsed_choice is not None:
-                overrides[field_name] = parsed_choice
+    if "path_strip_prefixes" not in excluded:
+        parsed_prefixes = _parse_env_path_strip_prefixes()
+        if parsed_prefixes is not None:
+            overrides["path_strip_prefixes"] = parsed_prefixes
 
     return overrides
 

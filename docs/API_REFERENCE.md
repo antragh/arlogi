@@ -57,7 +57,7 @@ LoggerFactory.apply_config(config)
 | `with_json_base_dir(base_dir)` | Enforce `base_dir` containment for `json_file_name` |
 | `with_json_console_only()` | Clear `json_file_name`, `json_file_base_dir`, and rotation settings and emit JSON to stderr |
 | `with_syslog(address="/dev/log", syslog_format="text")` | Enable syslog output and format |
-| `with_console_format(show_time=False, show_level=True, show_path=True, path_position="right", path_style="relative")` | Configure Rich console formatting |
+| `with_console_format(show_time=False, show_level=True, show_path=True, path_position="right", path_style="relative", path_strip_prefixes=None)` | Configure Rich console formatting and literal relative path prefix stripping |
 | `with_rotation(schedule, retention_count=None)` | Configure JSON file rotation schedule and retention |
 | `build()` | Validate and return a frozen `LoggingConfig` |
 
@@ -80,6 +80,7 @@ LoggerFactory.apply_config(config)
 | `show_path`      | `bool`                          | `True`         | Show paths            |
 | `path_position`  | `"right" \| "above" \| "below"` | `"right"`      | Path placement        |
 | `path_style`     | `"relative" \| "filename"`      | `"relative"`   | Path display format   |
+| `path_strip_prefixes` | `tuple[str, ...]`          | `()`           | Literal directory prefixes stripped in `"relative"` mode (first-match-wins, single-pass, case-sensitive) |
 
 **Methods:**
 
@@ -111,7 +112,7 @@ level_int = config.resolve_module_level("app.db", "DEBUG")
 
 ## Public API Functions
 
-### `setup_logging(..., *, json_file_base_dir=..., syslog_format=..., path_position=..., path_style=..., config=None)`
+### `setup_logging(..., *, json_file_base_dir=..., syslog_format=..., path_position=..., path_style=..., path_strip_prefixes=..., config=None)`
 
 Configure root logging using either keyword arguments or a pre-built `LoggingConfig` (never both: passing `config` alongside any explicit configuration keyword raises `ValueError`). When `config` is omitted, unspecified parameters honor `ARLOGI_*` environment variables (`explicit argument > ARLOGI_* > built-in default`); pre-built `LoggingConfig` instances, `setup_logging(config=...)`, and `LoggerFactory.apply_config()` ignore `ARLOGI_*`, and `is_test_mode()` remains strictly `sys.modules`-only. Invalid `ARLOGI_*` values emit a `UserWarning` and fall back to the built-in default.
 
@@ -123,6 +124,7 @@ Configure root logging using either keyword arguments or a pre-built `LoggingCon
 | `ARLOGI_SHOW_PATH` | `show_path` | `1`/`true`/`yes`/`on` or `0`/`false`/`no`/`off` | `True` |
 | `ARLOGI_PATH_POSITION` | `path_position` | Case-insensitive `right`, `above`, `below` | `"right"` |
 | `ARLOGI_PATH_STYLE` | `path_style` | Case-insensitive `relative`, `filename` | `"relative"` |
+| `ARLOGI_PATH_STRIP_PREFIXES` | `path_strip_prefixes` | Comma-separated literal directory prefixes (no regex/globs; commas cannot appear in items) | `()` |
 
 ```dotenv
 # .env
@@ -352,6 +354,7 @@ handler = ColoredConsoleHandler(
 | `show_path`    | `bool`                          | `True`          | Show file paths                                              |
 | `path_position`| `"right" \| "above" \| "below"` | `"right"`       | Path placement (`"above"` / `"below"` use full message width)|
 | `path_style`   | `"relative" \| "filename"`      | `"relative"`    | Path format (`"relative"` or `"filename"`)                   |
+| `path_strip_prefixes` | `Sequence[str] \| None`  | `None`          | Literal segment-boundary prefixes stripped from relative paths (first-match-wins, single-pass, case-sensitive) |
 | `markup`       | `bool`                          | `False`         | Enable Rich markup in messages (default: False)              |
 | `level_styles` | `Dict[str, str] \| None`        | `None`          | Custom level colors                                          |
 | `project_root` | `str \| None`                   | `auto-detected` | Project root for paths                                       |

@@ -237,8 +237,40 @@ def test_underscore_prefixed_record_attributes_are_reserved_and_never_emitted(
     assert not any(key.startswith("_") for key in parsed)
     assert not any(key.startswith("_") for key in (parsed.get("extra") or {}))
 
-    formatted = SyslogJSONFormatter().format(record)
-    json_part = formatted.split(": ", 1)[1] if ": " in formatted else formatted
+    formatted_syslog = SyslogJSONFormatter().format(record)
+    json_part = formatted_syslog.split(": ", 1)[1] if ": " in formatted_syslog else formatted_syslog
     parsed_syslog = json.loads(json_part)
     assert not any(key.startswith("_") for key in parsed_syslog)
     assert not any(key.startswith("_") for key in (parsed_syslog.get("extra") or {}))
+
+
+_PATH_SEGMENT = st.text(
+    alphabet=st.characters(whitelist_categories=("Ll", "Lu", "Nd"), whitelist_characters="_-."),
+    min_size=1,
+    max_size=12,
+).filter(lambda s: s not in (".", ".."))
+
+
+@given(
+    prefix_segments=st.lists(
+        st.lists(_PATH_SEGMENT, min_size=1, max_size=3).map(lambda parts: "/".join(parts)),
+        max_size=4,
+    ),
+    rel_parts=st.lists(_PATH_SEGMENT, min_size=1, max_size=4),
+    style=st.sampled_from(["relative", "filename"]),
+)
+def test_colored_console_handler_strip_prefixes_never_crashes_or_empties(
+    prefix_segments: list[str],
+    rel_parts: list[str],
+    style: str,
+) -> None:
+    handler = ColoredConsoleHandler(
+        project_root="/repo",
+        path_style=style,  # type: ignore[arg-type]
+        path_strip_prefixes=prefix_segments,
+    )
+    pathname = "/repo/" + "/".join(rel_parts)
+    record = logging.LogRecord("arlogi.prop", logging.INFO, pathname, 1, "msg", (), None)
+    resolved = handler._resolve_path(record)
+    assert isinstance(resolved, str)
+    assert resolved != ""

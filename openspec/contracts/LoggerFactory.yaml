@@ -41,7 +41,8 @@ invariants:
     statement: >
       is_test_mode() inspects sys.modules only (never env vars), configuration
       follows explicit > ARLOGI_* > default precedence, caller-owned mutable
-      configuration inputs (module_levels dicts, list syslog_address) are
+      configuration inputs (module_levels dicts, list syslog_address,
+      path_strip_prefixes sequences) are
       snapshotted when a LoggingConfig is validated so post-construction
       mutation cannot alter a built configuration, and TraceLogger never
       mutates caller-supplied extra dicts.

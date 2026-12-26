@@ -251,11 +251,14 @@ setup_logging(
     show_level=True,
     show_path=True,
     path_position="above",   # "right" (default), "above", or "below"
-    path_style="filename",   # "relative" (default) or "filename"
+    path_style="relative",   # "relative" (default) or "filename"
+    path_strip_prefixes=(".venv/lib/python3.13/", "src/myapp/"),  # literal segment prefixes
 )
 ```
 
-When omitted from `setup_logging()`, `LoggerFactory.setup()`, or `get_logger()` auto-initialization, `level`, `show_time`, `show_level`, `show_path`, `path_position`, and `path_style` also honor `ARLOGI_LEVEL`, `ARLOGI_SHOW_TIME`, `ARLOGI_SHOW_LEVEL`, `ARLOGI_SHOW_PATH`, `ARLOGI_PATH_POSITION`, and `ARLOGI_PATH_STYLE` (precedence: `explicit argument > ARLOGI_* > built-in default`; invalid values emit `UserWarning` and fall back to defaults, while `config=...` objects and `is_test_mode()` ignore env vars).
+`path_strip_prefixes` strips only the first matching literal directory prefix on a path-segment boundary (single-pass, case-sensitive, `"relative"` mode only; no regex or glob wildcards). If stripping would produce an empty string, it falls back to the filename.
+
+When omitted from `setup_logging()`, `LoggerFactory.setup()`, or `get_logger()` auto-initialization, `level`, `show_time`, `show_level`, `show_path`, `path_position`, `path_style`, and `path_strip_prefixes` also honor `ARLOGI_LEVEL`, `ARLOGI_SHOW_TIME`, `ARLOGI_SHOW_LEVEL`, `ARLOGI_SHOW_PATH`, `ARLOGI_PATH_POSITION`, `ARLOGI_PATH_STYLE`, and `ARLOGI_PATH_STRIP_PREFIXES` (precedence: `explicit argument > ARLOGI_* > built-in default`; invalid values emit `UserWarning` and fall back to defaults, while `config=...` objects and `is_test_mode()` ignore env vars). Comma characters cannot appear inside `ARLOGI_PATH_STRIP_PREFIXES` items because `,` is the delimiter.
 
 ```dotenv
 # .env (load with python-dotenv or your process manager)
@@ -264,7 +267,8 @@ ARLOGI_SHOW_TIME=true
 ARLOGI_SHOW_LEVEL=true
 ARLOGI_SHOW_PATH=true
 ARLOGI_PATH_POSITION=above
-ARLOGI_PATH_STYLE=filename
+ARLOGI_PATH_STYLE=relative
+ARLOGI_PATH_STRIP_PREFIXES=.venv/lib/python3.13/,src/myapp/
 ```
 
 ---

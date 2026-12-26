@@ -12,6 +12,7 @@ import logging.handlers
 import os
 import re
 import sys
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ from .config import (
     validate_base_dir,
     validate_json_file_name,
     validate_path_position,
+    validate_path_strip_prefixes,
     validate_path_style,
     validate_rotate_retention_count,
     validate_rotate_schedule,
@@ -63,6 +65,7 @@ class ColoredConsoleHandler(RichHandler):
         *args: Any,
         path_position: PathPosition = "right",
         path_style: PathStyle = "relative",
+        path_strip_prefixes: Sequence[str] | None = None,
         **kwargs: Any,
     ):
         """Initialize the colored console handler.
@@ -76,10 +79,12 @@ class ColoredConsoleHandler(RichHandler):
             *args: Additional positional arguments for RichHandler
             path_position: Console path placement ("right", "above", or "below", default: "right")
             path_style: Console path formatting ("relative" or "filename", default: "relative")
+            path_strip_prefixes: Literal directory prefixes to strip from relative console paths
             **kwargs: Additional keyword arguments for RichHandler
         """
         validated_position = validate_path_position(path_position)
         validated_style = validate_path_style(path_style)
+        validated_strip_prefixes = validate_path_strip_prefixes(path_strip_prefixes)
 
         # Default level styles: INFO uses terminal default foreground; DEBUG/TRACE are muted (grey37)
         default_styles = {
@@ -115,6 +120,7 @@ class ColoredConsoleHandler(RichHandler):
         self.show_path = show_path
         self.path_position: PathPosition = validated_position
         self.path_style: PathStyle = validated_style
+        self.path_strip_prefixes: tuple[str, ...] = validated_strip_prefixes
 
         # Set level styles after initialization (for compatibility with older rich versions)
         self.level_styles = default_styles
@@ -169,9 +175,17 @@ class ColoredConsoleHandler(RichHandler):
         if self.path_style == "filename":
             return Path(record.pathname).name
         try:
-            return os.path.relpath(record.pathname, self.project_root)
+            rel_path = os.path.relpath(record.pathname, self.project_root)
         except (ValueError, OSError):
             return Path(record.pathname).name
+        if not self.path_strip_prefixes:
+            return rel_path
+        normalized = rel_path.replace("\\", "/")
+        for prefix in self.path_strip_prefixes:
+            if normalized.startswith(prefix):
+                stripped = normalized[len(prefix) :]
+                return stripped if stripped else Path(record.pathname).name
+        return rel_path
 
     def render(
         self,
